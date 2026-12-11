@@ -117,3 +117,35 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    so both are best-effort; the Anthropic console spend limit is the real ceiling.
 10. **`vercel.json`** only matches `api/*.js`, and Vercel skips paths starting with `_`, so
     `api/__tests__/` does not become a function.
+
+## P5: paste screen, split view and highlights
+
+1. **Quotes are re-checked in the browser.** `web/src/lib/items.js` shows a confirmed/unclear item with quote
+   styling only when `requestText.slice(span.start, span.end) === quote` (the ARCHITECTURE §3 contract).
+   Otherwise the card shows it as `unverified` with a warning and no quote, and it gets no highlight. Missing
+   items never show a quote even if the response carries one. This keeps CLAUDE.md rule 1 true at the screen.
+2. **Readiness on screen is recomputed** from the displayed items with `lib/readiness.js`. It equals the server's
+   figure unless step 1 downgraded an item, and then it still matches the cards.
+3. **Two highlight layers.** Item marks (confirmed/unclear) are clipped against each other; vague-word marks are
+   clipped against each other but not against item marks. A vague word inside a quoted phrase keeps the item's
+   underline (solid or dashed) and adds a dotted bottom border, so both stay visible. A vague word outside an
+   item gets a dotted underline only. Vague marks come from the response's top-level `vagueTerms`.
+4. **Fully covered item marks** have no highlight, so their card has no "Show in request" button.
+5. **Invalid marks** (non-integer offsets, reversed or empty ranges, unknown kinds) are ignored; offsets
+   outside the text are clamped.
+6. **"Briefly outlines"** is a sky-600 outline on every segment of the item for 1.6 s. The mark is focused
+   with `preventScroll`, and scrolling is instant when the user prefers reduced motion.
+7. **Coverage note wording differs between screen and copy.** The screen uses "Measures checklist coverage, not
+   the quality of the request." (P5 prompt); the copied brief keeps `COVERAGE_NOTE` from `lib/brief.js`.
+8. **Live region** says "Reading the request…" while loading and "Analysis ready: N confirmed, N unclear,
+   N missing" when done, adding ", N unverified" only when there are any, so a failed quote is never silent.
+9. **No "offer offline mode" button on error** (DESIGN §4). The server already falls back to offline mode on
+   any model failure (P4), so the only errors that reach the UI are input errors, 429, 413, network failures
+   and a 502 after the offline run also failed. Retry re-sends the last submitted text.
+10. **Notice bar** is placed under the header and scrolls with the page. "Fixed" is read as fixed text,
+    because a `position: fixed` bar would cover content on small screens.
+11. **Word counter** uses `countWords` from `lib/input.js` (same count as the server) with a client-side limit of
+    3,000. A server with a different `MAX_WORDS` still answers with its own 400 message.
+12. **Extra tests:** `web/src/lib/items.test.js`, `web/src/api.test.js`, `web/src/examples.test.js` (examples
+    must equal `evals/testset.csv`) and `web/src/components/components.test.jsx` (server-rendered markup:
+    mark ids/labels, HTML in the request is escaped, no quote on unverified or missing cards).

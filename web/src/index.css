@@ -1,1 +1,15 @@
 @import "tailwindcss";
+
+@layer base {
+  /* Visible keyboard focus everywhere (CLAUDE.md accessibility rules). */
+  :focus-visible {
+    outline: 2px solid var(--color-sky-700);
+    outline-offset: 2px;
+  }
+
+  /* Browsers give <mark> a yellow background; highlight colours come from utilities instead. */
+  mark {
+    background-color: transparent;
+    color: inherit;
+  }
+}
