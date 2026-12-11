@@ -88,3 +88,32 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    replaces P3 item 3). A failed or slow call becomes a `ProviderError` immediately so the offline fallback can
    take over. Worst case is two calls (extract + retry) of 20 s = 40 s, under the 60 s host limit. The same 20 s
    is passed per request, so it also holds for an injected client.
+
+## P4: API handler, local server, Vercel config
+
+1. **Handler factory.** `api/analyze.js` exports `createAnalyzeHandler({getExtractor, getOfflineExtractor, limiter,
+   dailyCap, maxWords, now})` for tests; the default export builds one lazily on first request, so
+   `server/server.js` can load `.env` before `RATE_LIMIT`, `MODEL_DAILY_CAP` and `MAX_WORDS` are read.
+2. **Input is checked before the daily cap.** `checkInput` runs in the handler before a model slot is taken, so
+   an empty or over-long request never uses up the daily model budget. `analyze` still checks again.
+3. **Which failures fall back.** Only `SchemaError` and `ProviderError` from a model extractor trigger the offline
+   re-run. The same errors from the offline extractor (no model involved) return 502 straight away; any error in
+   the fallback run returns 502. Other errors return 500 "Something went wrong.".
+4. **`meta.usage` is now added** (reverses P3 item 7, at the P4 prompt's request) when the model extractor
+   exposes `usage`. After a model failure the fallback response still carries the model's usage, because those
+   tokens were spent. Offline-only responses have no `meta.usage`.
+5. **Body handling.** Bodies over 100 KB are drained and answered with 413; past 1 MB (or a declared
+   `Content-Length` over 1 MB) the server stops reading. On Vercel, `req.body` is used when present; its lazy
+   parser throws on invalid JSON, which is caught and answered with 400. A JSON body without a string `text`
+   gets the empty-input 400.
+6. **One log line per request, including 405/429/400.** Before the provider is known it logs `provider=-`;
+   without a result it logs `items=0/0/0/0`.
+7. **Health** returns `{ok, provider, model, offline}` (ARCHITECTURE §3 updated). `provider` is the effective
+   one: `LLM_PROVIDER=anthropic` without a key reports `fake` and `offline: true`.
+8. **Static server.** Traversal is checked on the raw, percent-decoded path (`/../x`, `/..%2fx`, `/%2e%2e/x`)
+   and answered 404 instead of the index.html fallback. Non-GET/HEAD requests outside `/api` get 405; unknown
+   `/api/*` paths get a JSON 404. Hashed assets are sent with a long cache, `index.html` with `no-cache`.
+9. **Rate limiter and daily cap are per instance** (in-memory). On Vercel each warm instance counts separately,
+   so both are best-effort; the Anthropic console spend limit is the real ceiling.
+10. **`vercel.json`** only matches `api/*.js`, and Vercel skips paths starting with `_`, so
+    `api/__tests__/` does not become a function.

@@ -79,7 +79,7 @@ Model trouble never reaches the user as an error. On a model failure, a missing 
 "The model service failed, so this result uses offline rule-based mode." `502` only if the offline run also fails.
 No stack traces and no request text in any response or log.
 
-`GET /api/health` → `{"ok": true, "provider": "fake|anthropic"}`.
+`GET /api/health` → `{"ok": true, "provider": "fake|anthropic", "model": "rule-based|<model id>", "offline": true|false}`.
 
 ## 4. Verifier and retry (Round 1 §8.3–8.4)
 1. Normalise both texts (lower case, whitespace collapsed, smart quotes/dashes plain) and match → span.
