@@ -73,7 +73,11 @@ for confirmed/unclear. `quote` is the slice of `requestText` at `span` (client's
 Unverified items: `quote: null`, `span: null`, `warning: "The model suggested a quote that is not in the request."`.
 
 Errors: `400 {"error": "..."}` empty text / over MAX_WORDS / bad JSON; `405` non-POST; `413` body > 100 KB;
-`502 {"error": "The model service failed. Try again or use offline mode."}` provider error (no stack, no text).
+`429 {"error": "..."}` with a `Retry-After` header when a visitor passes the rate limit (default 20 per 10 minutes).
+Model trouble never reaches the user as an error. On a model failure, a missing key or the daily cap
+(`MODEL_DAILY_CAP`, default 300), the server re-runs the request with the offline extractor and adds the warning
+"The model service failed, so this result uses offline rule-based mode." `502` only if the offline run also fails.
+No stack traces and no request text in any response or log.
 
 `GET /api/health` → `{"ok": true, "provider": "fake|anthropic"}`.
 

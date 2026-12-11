@@ -62,3 +62,29 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    setting, using offline rule-based mode." A whitespace-only key counts as no key.
 9. **`lib/extract/fake.js` is 133 lines**, a little over the ~120 target, because of the marker list and the
    relevance map.
+
+## P3: Anthropic extractor
+
+1. **`ProviderError` lives in `lib/extract/errors.js`** (it did not exist yet). Its message is built from the SDK
+   error class and HTTP status/type only, never from the SDK message, and the SDK error is not kept as `cause`,
+   so nothing in it can echo request text. `status` and `type` are kept as fields.
+2. **`schema.js` unchanged:** `MODEL_TOOL` already had `strict: true` and `additionalProperties: false` on both
+   object schemas. Not yet confirmed against a live call; if the API rejects the strict schema, drop `strict`
+   (zod still validates on the server).
+3. **Timeout** is set both on the SDK client and per request (`{timeout: 45_000}`), so it also applies to an
+   injected client. SDK default retries (2) are kept.
+4. **Closing-tag escape is case- and space-insensitive** (`</ client_request >` is escaped too). Text inside the
+   escaped tag no longer matches the request verbatim, so a quote spanning it would fail the verifier.
+5. **Retry with no earlier exchange** on the instance (not expected, since the API builds one extractor per
+   request) sends one fresh user turn: the wrapped request plus the retry message.
+6. **Default model** when `ANTHROPIC_MODEL` is unset or blank: `claude-haiku-5-5` (the `.env.example` value).
+   It accepts a forced `tool_choice`. Claude Opus 5.5, Sonnet 5.5 and Fable 5.1+ reject a forced
+   `tool_choice` with a 400, so switching the model to one of those needs `tool_choice: auto` instead.
+7. **Usage** (`extractor.usage`) is not added to `meta`, because the §3 contract fixes the `meta` keys.
+
+## P3 follow-up: fail-fast SDK client
+
+8. **SDK client uses `timeout: 20000` and `maxRetries: 0`** (was 45 s timeout, SDK default 2 retries; this
+   replaces P3 item 3). A failed or slow call becomes a `ProviderError` immediately so the offline fallback can
+   take over. Worst case is two calls (extract + retry) of 20 s = 40 s, under the 60 s host limit. The same 20 s
+   is passed per request, so it also holds for an injected client.

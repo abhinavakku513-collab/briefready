@@ -55,6 +55,7 @@ Request: "Build a modern website quickly."
 | Why-this-label line | Cheap view | build |
 | Copy / download brief (.md) | Needed for "copy it" | build |
 | Offline mode (rule-based, no key) | New, demo fallback | build |
+| Rate limit, daily model cap, offline fallback when the model fails | Reliability | build |
 | Client confirmation sheet | Cut third | Round 3 |
 | Answer merge | Cut second | Round 3 |
 | Scope drift check | Cut first | Round 3 |
