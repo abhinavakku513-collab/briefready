@@ -1,4 +1,4 @@
-# BriefReady (Round 2 starter kit)
+# BriefReady (Round 2)
 
 Turn a vague client request into a draft brief where every line traces back to what the client said.
 Team hackmeduo: KA Abhinav, Shreya Chandel.
