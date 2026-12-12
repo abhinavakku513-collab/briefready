@@ -1,7 +1,7 @@
 # Setup
 
 ## 1. Requirements
-- Node.js 20 or newer (`node -v`). Git. VS Code (optional). Claude Code installed.
+- Node.js 22.12 or newer (`node -v`). Git. VS Code (optional). Claude Code installed.
 - An Anthropic API key only for real-model mode (https://console.anthropic.com). Offline mode needs none.
 
 ## 2. First run
@@ -9,7 +9,7 @@
 unzip briefready-starter.zip && cd briefready
 npm install
 cp .env.example .env          # Windows PowerShell: copy .env.example .env
-npm test                      # 25 passed
+npm test                      # 375 passed
 npm run dev                   # web http://localhost:5173  ·  API http://localhost:8787/api/health
 ```
 

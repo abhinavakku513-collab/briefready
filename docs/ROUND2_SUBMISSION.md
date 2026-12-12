@@ -1,25 +1,231 @@
-# Round 2 submission (fill in during P9)
+# BriefReady: Round 2 submission
+
+Team hackmeduo: KA Abhinav, Shreya Chandel.
+
+BriefReady turns one vague client request into a draft brief. Every confirmed or unclear point shows the client's
+exact words. Anything the client did not say is marked Missing, not guessed.
 
 ## 1. Working project link
-<public URL after hosting>  (local: `npm run build && npm start` → http://localhost:8787)
+
+Hosted: [fill in: public URL]
+
+Mode of the hosted link: [fill in: offline mode or model mode]
+
+Run it locally (Node.js 22.12 or newer; no API key needed):
+
+```bash
+npm install
+cp .env.example .env
+npm run build
+npm start
+```
+
+Open http://localhost:8787. Click "Vague website", then "Analyse request".
+For development, run `npm run dev` and open http://localhost:5173.
 
 ## 2. Source-code repository
-<GitHub URL>
+
+[fill in: GitHub URL]
 
 ## 3. Updated project PDF
-Round 1 document updated: status line, sections 3 (evidence: real numbers so far), 8.6 (final stack and pinned
-model), 10 (first measured metrics), 11 (what was built), plus a new section "Round 2 changes".
+
+Updated PDF: [fill in: link or file name]
+
+The replacement text for each changed section, and the screenshot list, are in
+[ROUND1_UPDATES.md](ROUND1_UPDATES.md).
 
 ## 4. Completed features
-<generated from the code in P9: one line each, mark Core / Cheap view / New>
+
+**Core**
+- Paste screen: word counter, 3,000-word limit, privacy hint and three example buttons.
+- Split view: the original request with highlights on the left, the checklist on the right.
+- Labelled list: each item has a status, the client's exact quote and a one-line reason. It can be filtered by status.
+- "Show in request": jumps from an item to its words in the original text.
+- Editable brief: filled only from Confirmed items. Anything the user changes or adds is marked "added by you".
+- Client questions: ranked, with the top five under "Send first". Each can be edited or left out, then copied as one message.
+- Copy brief, download it as a `.md` file, or print it. The fixed "not a contract" notice is in all three.
+
+**Cheap views**
+- Readiness score, with the arithmetic shown.
+- Vagueness ladder: sharper questions for each vague word.
+- Why-this-label line, marked "model reasoning, not verified".
+
+**Reliability**
+- Verifier: a quote must be found in the request, or it is not shown as the client's words.
+- One retry for failed quotes. If a quote fails again, the item becomes Unverified and shows a warning.
+- The browser checks each quote against the request again before showing it.
+- Schema check: the server validates the model's answer with zod.
+- Forced tool call: the model can only answer through one fixed tool.
+- Offline fallback: rule-based labelling takes over when there is no key, the daily cap is reached or the model call
+  fails. The user sees a warning or an "Offline mode" badge.
+- Rate limit: 20 requests per 10 minutes per visitor.
+- Daily cap: 300 model analyses per day.
+- Input caps: 3,000 words and 100 KB per request.
+- The API key stays on the server. No file under `web/` reads it, and it is not in the built page.
+
+The rate limit and daily cap are counted in memory, separately on each server instance. They stop casual abuse, not a
+determined attacker.
+
+**Not yet done**
+- Public hosting: [fill in: done on (date), or not done]
+- A recorded evaluation with the real model. All results so far are from offline mode.
+- The full 20-request test set. It has 13 requests, and none are real client messages.
+- Labels made by two people. The current labels came with the starter kit (see section 8).
+- Survey, interviews and time study results.
+- Answer merge, scope drift check and client confirmation sheet.
 
 ## 5. Technology and implementation details
-<stack table, request flow, verifier + retry, model and schema, hosting, tests count>
+
+| Area | Choice |
+|---|---|
+| Front end | React 19.3.1, Vite 8.4.2, Tailwind CSS 4.3.5 |
+| Server | Plain Node.js handlers. The same code runs under our local Node server and as Vercel functions |
+| Model | Claude through the Anthropic API, model id `claude-haiku-5-5` (set in `.env.example`) |
+| Model client | `@anthropic-ai/sdk` 1.20.0 |
+| Schema check | zod 4.6.7 |
+| Offline mode | Our own rule-based labeller, no model |
+| Tests | Vitest 5.1.2 |
+| Storage | None. No database and no accounts |
+
+**Request flow**
+
+```
+Browser: paste text, click "Analyse request"
+  -> POST /api/analyze
+  -> rate limit, size, word and language checks
+  -> choose the website or generic checklist
+  -> label each item (Claude or offline rules)
+  -> check the answer against the schema
+  -> verify every quote; retry once; otherwise mark Unverified
+  -> build the questions and readiness score with fixed rules
+Browser: check quotes again, then show the split view, brief and questions
+```
+
+**Verifier rules**
+- The request and the quote are both normalised: lower case, single spaces, plain quote marks and dashes.
+- The quote must then appear inside the request. A paraphrase fails.
+- A match returns its position, so the page shows and highlights the client's original characters.
+- Missing items never carry a quote. Unverified items score 0.
+
+**Prompt-injection controls**
+- The request is sent inside `<client_request>` tags, and the model is told it is data. A closing tag typed inside the
+  request is escaped.
+- The model fills in only the status, quote, reason and vague words. Our code writes the questions and the brief.
+- Invented quotes fail the verifier.
+- Text that looks like instructions to the tool triggers a warning on screen.
+- These controls lower the risk. They do not remove it.
+
+**Privacy**
+- Requests are not stored. Server logs hold counts, timings and statuses, not request text.
+- In model mode the text goes to Anthropic. The page footer says so and links Anthropic's Commercial Terms.
+- In offline mode the text goes only to our server.
+- The page asks users to remove names and contact details before pasting.
+
+**Accessibility**
+- Every status has an icon and a word. Highlights differ by underline style as well as colour.
+- All controls are standard buttons, checkboxes and text fields, with a visible focus outline. Results are announced to
+  screen readers.
+- We calculated the contrast of 17 text and background colour pairs. The lowest is 4.77:1, for the placeholder text.
+- Screen reader test: [fill in: which reader, date, result, or "not done"]
+
+**Hosting**
+- `vercel.json` is set up for Vercel. Any Node host also works with `npm run build` and `npm start`.
+- The host needs `LLM_PROVIDER`, `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` for model mode.
+
+**Tests**
+- `npm test` on 12 December 2026: 375 passed in 24 files.
+- They cover the verifier, pipeline, API, evaluation scoring and page components. They use no network, and the model is
+  replaced by a scripted one. There are no automated browser tests.
+
+**First results, offline mode only** (12 December 2026, N = 13 written requests)
+
+| Measure | Result |
+|---|---|
+| Quotes found in the request | 45/45 (100.0%) |
+| Invented quotes | 0 |
+| Agreement with the test-set labels | 58/63 (92.1%) |
+| Vague words found (recall) | 16/17 (94.1%) |
+| Flagged words that were correct (precision) | 16/16 (100.0%) |
+
+These numbers describe the rules, not the model. The rules were written and tested against several of the same
+requests. The labels came with the starter kit and are not independent human labels. We expect lower agreement on new
+requests. The full report is [LATEST_RESULTS_fake.md](../evals/LATEST_RESULTS_fake.md).
 
 ## 6. Changes from the Round 1 plan
-<table: planned → built → why>
+
+| Promised in Round 1 | What shipped | Why |
+|---|---|---|
+| A language model labels every request | The model, plus an offline rule-based fallback | The model can fail, time out or have no key. The page should still work |
+| A ranked list of questions | Questions built from fixed checklist text and the client's quote, not written by the model | Nothing can be invented in a message sent to the client |
+| A brief the user can edit and questions they can copy | Copy, download as `.md`, and print for the brief; copy for the questions | Users need to get the brief out of the page |
+| Serverless function on Vercel | The same handlers on Vercel or on a local Node server | Anyone can run the full app without a Vercel account |
+| No limit on use | Rate limit and daily model cap | The link is public and each model call costs money |
+| One retry when a quote fails | One retry, 20 seconds per call, and no extra retries by the SDK | Two slow calls still finish inside the 60-second host limit |
+| The verifier checks quotes on the server | The browser and the copied brief check them again | A mismatch can never appear as the client's words |
+| The notice appears on every export | On screen, in the copied brief, the download and the printed page. Not in the copied questions | The questions are addressed to the client |
+| Name the provider's retention policy | The footer names Anthropic and links its Commercial Terms. It states no retention period | [fill in: retention terms once read, or "not read yet"] |
+| Measure on 20 requests in build week 3 | 13 requests, offline mode only | The other 7 are not written or collected yet |
+| Two people label every request | The labels came with the starter kit | [fill in: plan and date for the two-person labelling] |
+| Answer merge in build week 4 | Moved to Round 3 | It was second on our Round 1 cut list. The core flow came first |
+
+Smaller decisions are recorded in [CHANGES_FROM_PLAN.md](CHANGES_FROM_PLAN.md).
+
+**Still planned from Round 1**
+
+| Item | Collected so far |
+|---|---|
+| Survey (target 15 to 20) | [fill in: n responses] |
+| Interviews (target 3 to 5) | [fill in: n interviews] |
+| Test set (target 20) | 13 written requests, 0 real ones |
+| Two-person labelling | Not recorded. No agreement between labellers has been measured |
+| Time study (target 5 to 8 freelancers) | [fill in: n people, or "not started"] |
+| Model evaluation | No recorded run |
 
 ## 7. Three major improvements for Round 3
-1. ...
-2. ...
-3. ...
+
+### 1. Answer merge with a diff
+- **Problem:** After the client replies, the brief is out of date and the freelancer has to read everything again.
+- **Behaviour:** The user pastes the reply. It goes through the same verifier. Items that now have a verified quote move
+  to Confirmed. A diff shows the old status, the new status and the new quote.
+- **Test:** For the reply "The deadline is 14 March", Deadline moves from Unclear to Confirmed, the new quote verifies
+  against the reply, and the diff lists it. A reply with an unrelated sentence changes nothing.
+
+### 2. Checklists for more project types
+- **Problem:** We have only a website checklist and a short generic one. An app, logo or video request gets the generic
+  one, so the brief never asks about things like platforms. A "web app" request gets the website one and is asked for a
+  page list. The Missing items do not fit the work.
+- **Behaviour:** BriefReady detects the project type and uses a separate checklist for app, design and video requests.
+- **Test:** "We need a mobile app for deliveries" is detected as an app. It asks about platforms (iOS/Android), accounts
+  and backend, and does not ask for a page count. The test set gains 5 non-website requests, and agreement is reported
+  per type.
+
+### 3. Scope drift check
+- **Problem:** After kickoff, clients add things in new messages. The freelancer cannot easily show what was agreed.
+- **Behaviour:** The user pastes a later client message. Each new ask is compared with the Confirmed items. It is shown
+  as "inside scope", or as a possible change request with the new quote.
+- **Test:** With "five pages" confirmed, the message "can you also add a blog and a sixth page" flags the sixth page as
+  a possible change request with a verified quote.
+
+**Also on the roadmap:** a client confirmation sheet, and cleaning quoted replies out of pasted email threads.
+
+## 8. Team contributions and disclosure
+
+**Contributions**
+- **KA Abhinav:** product, research, frontend, document. [fill in: anything else Abhinav did]
+- **Shreya Chandel:** backend, model, evaluation. [fill in: anything else Shreya did]
+- All commits in the repository so far are under KA Abhinav's name. [fill in: how the team shared the work and the commits]
+
+**Use of AI**
+- The Round 1 document was drafted with an AI assistant.
+- The starter kit was generated with Claude. It holds the docs, the safety core (verifier, checklists, vague words,
+  readiness score), the prompts, and the 13 test requests with their labels. We have changed one label since.
+- The first commit contains the starter kit and the first build phases (P0 to P2) together.
+- The app was built with Claude Code from those prompts. They are in
+  [CLAUDE_CODE_PROMPTS.md](../prompts/CLAUDE_CODE_PROMPTS.md).
+- This document was also drafted with Claude Code.
+- The team reviewed and tested the code, and made the scope and design decisions.
+
+**Libraries:** React, Vite, Tailwind CSS, zod, Vitest and `@anthropic-ai/sdk`. `concurrently` runs the two development
+servers.
+
+**Model in the product:** Claude, model id `claude-haiku-5-5`. Offline mode uses no model.

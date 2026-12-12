@@ -221,3 +221,9 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    a label is not counted as a tool mistake.
 9. **Exit code is 1** if a request failed, a quote was not grounded, or a quote was invented.
 10. **Vitest also includes `evals/**/*.test.js`** (`vite.config.js`).
+
+## P9: submission documents
+
+1. A comment line from .env was printed during a repo search in P9; it held no key. Deny rules added.
+2. `.env` deny rules narrowed so `.env.example` is readable, and matching PowerShell rules added (including `git push` and `vercel --prod`); they reduce accidental reads but are not a security boundary.
+3. `.gitignore` now ignores `.env` and `.env.*` except `.env.example`, so `.env.production`, `.env.development` and similar files cannot be committed by accident.

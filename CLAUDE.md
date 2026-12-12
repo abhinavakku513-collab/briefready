@@ -38,7 +38,7 @@ edit brief → copy brief and questions. Anything that does not serve that flow 
 11. **No new dependencies** without saying why in the plan. Prefer the ones in `package.json`.
 
 ## Code conventions
-- Node 20+, ES modules, plain JavaScript (JSX in `web/`). Small modules, one job each.
+- Node 22.12+, ES modules, plain JavaScript (JSX in `web/`). Small modules, one job each.
 - Shared logic lives in `lib/` and is imported by both `api/` and tests. UI never re-implements lib logic
   except pure display helpers (it may import `lib/` files that have no Node-only imports).
 - API handlers use plain Node `(req, res)` so they run under `server/server.js` locally and as Vercel functions.

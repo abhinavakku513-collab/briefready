@@ -3,8 +3,29 @@
     "deny": [
       "Read(./.env)",
       "Read(./.env.local)",
+      "Read(./.env.production)",
+      "Read(./.env.development)",
+      "Bash(cat .env)",
+      "Bash(type .env)",
+      "Bash(grep * .env)",
+      "Bash(findstr * .env)",
+      "Bash(cat ./.env)",
+      "Bash(type ./.env)",
+      "Bash(grep * ./.env)",
+      "Bash(findstr * ./.env)",
+      "PowerShell(Get-Content .env *)",
+      "PowerShell(Get-Content ./.env *)",
+      "PowerShell(Get-Content .\\.env *)",
+      "PowerShell(Select-String * .env)",
+      "PowerShell(findstr * .env)",
+      "PowerShell(Select-String * ./.env)",
+      "PowerShell(findstr * ./.env)",
+      "PowerShell(Select-String * .\\.env)",
+      "PowerShell(findstr * .\\.env)",
       "Bash(git push:*)",
-      "Bash(vercel --prod:*)"
+      "Bash(vercel --prod:*)",
+      "PowerShell(git push *)",
+      "PowerShell(vercel --prod *)"
     ]
   }
 }
