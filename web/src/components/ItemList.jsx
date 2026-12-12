@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Icon from './Icon.jsx';
 import ItemCard from './ItemCard.jsx';
 import { STATUS, STATUS_ORDER } from '../lib/status.js';
 import { countByStatus } from '../lib/items.js';
@@ -33,7 +34,7 @@ export default function ItemList({ items, locatableIds, onShow }) {
                 pressed ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-800 ring-slate-300 hover:bg-slate-100'
               }`}
             >
-              {s && <span aria-hidden="true">{s.icon} </span>}
+              {s && <Icon name={s.icon} className="mr-1" />}
               {s ? s.word : 'All'} ({counts[f]})
             </button>
           );

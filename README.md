@@ -44,7 +44,7 @@ Other commands:
 | Command | What it does |
 |---|---|
 | `npm run dev` | Development mode: page on http://localhost:5173, API on http://localhost:8787 |
-| `npm test` | Runs the tests (404 passed). No network or key needed |
+| `npm test` | Runs the tests (476 passed). No network or key needed |
 | `node evals/run_eval.js --provider fake` | Runs the test set in offline mode and rewrites `evals/LATEST_RESULTS_fake.md` |
 | `node evals/run_eval.js --provider anthropic` | Runs the test set with Claude. Needs a key and costs money |
 

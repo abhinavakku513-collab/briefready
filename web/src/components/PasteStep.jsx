@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { countWords } from '../../../lib/input.js';
 import { EXAMPLES } from '../examples.js';
+import Icon from './Icon.jsx';
 import VoiceInput from './VoiceInput.jsx';
 
 export const MAX_WORDS = 3000;
@@ -94,11 +95,10 @@ export default function PasteStep({ text, onTextChange, onSubmit, loading }) {
 
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p id="privacy-hint" className="text-sm text-slate-800">
-            <span aria-hidden="true">🔒 </span>
-            Remove names, emails, phone and account numbers before pasting. BriefReady stores nothing after the session.
+            <Icon name="lock" /> Remove names, emails, phone and account numbers before pasting. BriefReady stores nothing after the session.
           </p>
           <div className="flex items-center gap-3">
-            <span className="hidden text-sm text-slate-600 sm:inline">Ctrl/⌘ + Enter</span>
+            <span className="hidden text-sm text-slate-600 sm:inline">Ctrl/Cmd + Enter</span>
             <button
               type="submit"
               disabled={!canSubmit}

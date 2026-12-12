@@ -253,3 +253,11 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    names only those two, as asked.
 5. **No DOM test library was added.** `web/src/testing/miniDom.js` is a small test-only DOM, so `VoiceInput.test.jsx` can
    click real buttons with a mocked `SpeechRecognition`.
+
+## Icons instead of emoji
+
+1. **All icons are inline SVGs** from `web/src/components/Icon.jsx`. The plain `?` and `–` status icons became SVGs too, so
+   the four status icons match. Every status still has its word.
+2. **Icons are always hidden from screen readers.** The word next to them, or the button's `aria-label`, carries the meaning.
+3. **`web/src/noSymbols.test.js` fails if an emoji or one of the old symbols returns,** in tests as well. A test that needs an
+   emoji writes it as an escape code.

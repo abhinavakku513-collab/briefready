@@ -1,3 +1,5 @@
+import Icon from './Icon.jsx';
+
 /** Who wrote this text: the client (exact quote) or the user. Icon + words, never colour alone. */
 export default function SourceTag({ addedByYou, id }) {
   return (
@@ -7,7 +9,7 @@ export default function SourceTag({ addedByYou, id }) {
         addedByYou ? 'bg-amber-50 text-amber-900 ring-amber-300' : 'bg-emerald-50 text-emerald-800 ring-emerald-300'
       }`}
     >
-      <span aria-hidden="true">{addedByYou ? '✎' : '❝'}</span>
+      <Icon name={addedByYou ? 'pencil' : 'quote'} />
       {addedByYou ? 'added by you' : "client's words"}
     </span>
   );

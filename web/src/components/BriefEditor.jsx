@@ -1,5 +1,6 @@
 import { useRef } from 'react';
 import CopyBar from './CopyBar.jsx';
+import Icon from './Icon.jsx';
 import SourceTag from './SourceTag.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import { addPoint, changeRow, isAddedByYou, removeRow, resetRow } from '../lib/briefEdits.js';
@@ -59,7 +60,7 @@ function Row({ row, onEdit, onRemove }) {
             onClick={onRemove}
             className="rounded px-2 py-0.5 text-slate-700 hover:bg-slate-100 hover:text-slate-950"
           >
-            <span aria-hidden="true">✕</span>
+            <Icon name="close" />
           </button>
         </span>
       </div>

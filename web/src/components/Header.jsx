@@ -1,3 +1,5 @@
+import Icon from './Icon.jsx';
+
 function ProviderBadge({ health }) {
   if (!health) return null;
   if (health.offline) {
@@ -6,7 +8,7 @@ function ProviderBadge({ health }) {
         className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-sm font-semibold text-amber-900 ring-1 ring-inset ring-amber-300 print:hidden"
         title="Rule-based analysis on the server. No AI model is used."
       >
-        <span aria-hidden="true">●</span>
+        <Icon name="dot" />
         Offline mode
       </span>
     );

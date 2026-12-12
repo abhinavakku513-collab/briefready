@@ -1,3 +1,4 @@
+import Icon from './Icon.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import { STATUS } from '../lib/status.js';
 
@@ -27,7 +28,7 @@ export default function ItemCard({ item, canShow, onShow }) {
 
       {status === 'unverified' && warning && (
         <p className="mt-3 flex gap-2 rounded-md bg-rose-50 p-2 text-sm text-rose-800">
-          <span aria-hidden="true">⚠</span>
+          <Icon name="warning" className="mt-0.75" />
           <span>
             <span className="sr-only">Warning: </span>
             {warning}

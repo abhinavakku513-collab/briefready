@@ -1,3 +1,5 @@
+import Icon from './Icon.jsx';
+
 /**
  * @param {{message: string, health: {offline: boolean}|null, onRetry: () => void, headingRef?: React.Ref<HTMLHeadingElement>}} props
  */
@@ -5,7 +7,7 @@ export default function ErrorPanel({ message, health, onRetry, headingRef }) {
   return (
     <section role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-5 text-rose-900">
       <h2 ref={headingRef} tabIndex={-1} className="flex scroll-mt-4 gap-2 font-semibold">
-        <span aria-hidden="true">⚠</span> The request could not be analysed
+        <Icon name="warning" className="mt-1" /> The request could not be analysed
       </h2>
       <p className="mt-1">{message}</p>
       {health && !health.offline && (

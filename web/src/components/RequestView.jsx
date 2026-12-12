@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import Icon from './Icon.jsx';
 import { MARK_CLASS, STATUS } from '../lib/status.js';
 
 const FLASH = 'outline-3 outline-offset-2 outline-sky-600';
@@ -14,10 +15,10 @@ function Legend() {
   return (
     <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-800" aria-label="Highlight legend">
       <li>
-        <span className={MARK_CLASS.confirmed}>✓ Confirmed</span> solid underline
+        <span className={MARK_CLASS.confirmed}><Icon name={STATUS.confirmed.icon} className="mr-1" />{STATUS.confirmed.word}</span> solid underline
       </li>
       <li>
-        <span className={MARK_CLASS.unclear}>? Unclear</span> dashed underline
+        <span className={MARK_CLASS.unclear}><Icon name={STATUS.unclear.icon} className="mr-1" />{STATUS.unclear.word}</span> dashed underline
       </li>
       <li>
         <span className={MARK_CLASS.vague}>Vague word</span> dotted underline

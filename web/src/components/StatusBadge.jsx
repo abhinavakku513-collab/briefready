@@ -1,3 +1,4 @@
+import Icon from './Icon.jsx';
 import { STATUS } from '../lib/status.js';
 
 export default function StatusBadge({ status }) {
@@ -6,8 +7,8 @@ export default function StatusBadge({ status }) {
     <span
       className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-sm font-semibold ring-1 ring-inset ${s.badge}`}
     >
-      <span aria-hidden="true">{s.icon}</span>
-      {s.word}
+      <Icon name={s.icon} />
+      <span className="self-baseline">{s.word}</span>
     </span>
   );
 }

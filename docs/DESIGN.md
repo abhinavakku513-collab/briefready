@@ -10,14 +10,14 @@
 │ Privacy hint: remove names, emails, phone and account numbers before pasting.  [Analyse request]  │
 ├─ Step 2: Review (split view) ─────────────────────────────────────────────────────────────────────┤
 │ LEFT: Original request                │ RIGHT: Readiness 20% (arithmetic, coverage note)          │
-│  text with highlights:                │  Tabs/filter: All · Confirmed · Unclear · Missing · ⚠      │
+│  text with highlights:                │  Filter: All · Confirmed · Unclear · Missing · Unverified │
 │   confirmed = green bg + solid underl.│  Item cards: [icon+STATUS] Label                          │
 │   unclear   = amber bg + dashed underl│    “quote” (blockquote style, only if verified)           │
 │   vague word = dotted underline       │    Why this label: … (marked "model reasoning, not        │
 │  clicking a card scrolls/flashes span │     verified")                                            │
 │                                       │    Sharper questions (ladder) for vague words             │
 ├─ Step 3: Brief (editable) ───────────────────────────────── [Copy brief] [Download .md] ─────────┤
-│ Original request (blockquote) · Deliverables checklist (☑/◐/☐/⚠ per item)                        │
+│ Original request (blockquote) · Deliverables checklist (status icon + word per item)             │
 │ Confirmed requirements: one editable row per confirmed item (prefilled with client words)        │
 │   edited row → badge "added by you"; [+ Add a point] → "added by you"                            │
 │ Unclear wording · Missing decisions (read-only lists from items)                                 │
@@ -30,10 +30,13 @@ Mobile: split view stacks (request above list).
 ## 2. Status visuals (never colour alone)
 | Status | Icon | Text label | Colours (Tailwind) |
 |---|---|---|---|
-| confirmed | ✓ | Confirmed | emerald-50 bg, emerald-800 text, solid underline |
-| unclear | ? | Unclear | amber-50 bg, amber-900 text, dashed underline |
-| missing | – | Missing | slate-100 bg, slate-700 text |
-| unverified | ⚠ | Unverified | rose-50 bg, rose-800 text, no quote styling |
+| confirmed | check mark | Confirmed | emerald-50 bg, emerald-800 text, solid underline |
+| unclear | question mark | Unclear | amber-50 bg, amber-900 text, dashed underline |
+| missing | dash | Missing | slate-100 bg, slate-700 text |
+| unverified | warning triangle | Unverified | rose-50 bg, rose-800 text, no quote styling |
+
+Icons are inline SVGs from `web/src/components/Icon.jsx`, never emoji or symbol characters. They are decorative
+(`aria-hidden`); the word next to them carries the meaning.
 
 ## 3. Highlight rendering
 Build non-overlapping segments in one pass from item spans + vague-term spans (sort by start; when spans

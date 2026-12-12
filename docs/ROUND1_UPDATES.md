@@ -85,7 +85,7 @@ words beside each point. Survey question 10 tests it.
 | Voice input | The browser's Web Speech API | No library and no server code |
 | Server and hosting | Plain Node.js handlers. Run on Vercel or any Node host | No database, no accounts. A model key, if set, stays on the server. Hosted at https://briefready-one-sooty.vercel.app/ |
 | Verifier | Custom JavaScript, 44 lines plus a 52-line text normaliser | Unit tests include known bad quotes |
-| Tests | Vitest 5.1.2 | 404 tests pass in 26 files (12 December 2026) |
+| Tests | Vitest 5.1.2 | 476 tests pass in 28 files (12 December 2026) |
 | Cost and latency | Not measured for the model | Offline mode: mean 22 ms per request, N = 13 |
 
 ## Section 10: first results (add after the metrics table)
@@ -197,7 +197,7 @@ http://localhost:8787. The expected results below are for offline mode, which th
 4. **Edited brief.** Run "Vague website" again. In Step 3, change the Deliverable row from "website" to
    "website, five pages". Its tag changes from "client's words" to "added by you". Click "+ Add a point" and type
    "Two rounds of changes". Capture both rows.
-5. **Copied brief.** Without reloading, click "Copy brief" and wait for "Copied ✓". Paste into Notepad. Capture the
+5. **Copied brief.** Without reloading, click "Copy brief" and wait for "Copied". Paste into Notepad. Capture the
    notice at the top and the two lines ending in "(added by you)". Take two captures if they do not fit in one.
 6. **Phone.** Open the live link on a phone. Run "Vague website" and capture the original request stacked above the
    readiness score and checklist.
