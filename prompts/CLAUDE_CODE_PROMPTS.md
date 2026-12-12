@@ -413,10 +413,11 @@ loads .env itself with process.loadEnvFile() in try/catch, like server/server.js
      SDK response usage (add usage to meta in lib/extract/anthropic.js if not there; keep tests green).
 3. Print a readable table per request (id, category, agreement x/y, unverified, ms) and a summary block.
    Write evals/runs/<ISO timestamp>_<provider>.json with everything. evals/runs/ is git-ignored; also write
-   evals/LATEST_RESULTS.md (committed) with the summary table and the date, provider, model, N requests.
+   evals/LATEST_RESULTS_<provider>.md (committed, one file per provider so a run never overwrites the other
+   provider's results) with the summary table and the date, provider, model, N requests.
 4. Add a unit test for the CSV parser.
 Run it with --provider fake and show the output. Tell me the command for a model run.
-Be honest in LATEST_RESULTS.md: N is the real number of rows (13 written rows now), and say the test set is
+Be honest in LATEST_RESULTS_<provider>.md: N is the real number of rows (13 written rows now), and say the test set is
 still being filled with real anonymised requests.
 ```
 
@@ -424,8 +425,10 @@ still being filled with real anonymised requests.
 
 ```
 Read CLAUDE.md, docs/PRD.md, docs/ARCHITECTURE.md, docs/CHANGES_FROM_PLAN.md (if it exists),
-evals/LATEST_RESULTS.md, package.json, the git log (`git log --oneline`), and the file tree.
-Do not invent results: every number must come from LATEST_RESULTS.md or test output you run now.
+evals/LATEST_RESULTS_fake.md, evals/LATEST_RESULTS_anthropic.md (if it exists), package.json, the git log
+(`git log --oneline`), and the file tree.
+Do not invent results: every number must come from a LATEST_RESULTS_<provider>.md file (name the
+provider next to the number) or test output you run now.
 
 Fill docs/ROUND2_SUBMISSION.md completely:
 1. Working project link: leave the placeholder "<public URL>" plus the exact local run commands.
@@ -495,5 +498,6 @@ Show the evidence, write a failing test first, then make the smallest fix. Run n
 ```
 I changed <lib/extract/prompt.js | ANTHROPIC_MODEL>. Run `node evals/run_eval.js --provider anthropic`
 and compare with the previous file in evals/runs/. Show which items changed from right to wrong or wrong to
-right, and recommend keep or revert. Update evals/LATEST_RESULTS.md only if I say keep.
+right, and recommend keep or revert. The run overwrites evals/LATEST_RESULTS_anthropic.md: keep
+that change only if I say keep, otherwise restore the previous version from git.
 ```

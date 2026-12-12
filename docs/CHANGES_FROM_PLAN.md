@@ -200,3 +200,24 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    because leaving the page would lose the brief: BriefReady stores nothing.
 7. **Footer, offline banner and header badge are not printed.** The printed page goes to the client.
 8. **Only files under `assets/` are cached for a year** by `server/server.js`. `favicon.svg` has no hash in its name.
+
+## P8: evaluation runner
+
+1. **`lib/` is unchanged.** `extractor.usage` already existed and the pipeline test fixes the `meta` keys, so
+   `evals/run_eval.js` copies usage into each result's `meta`, as `api/analyze.js` does.
+2. **No silent fallback.** `--provider anthropic` without a key stops with an error. The app falls back to offline
+   mode there, but in an eval that would report rule-based numbers as model numbers. A model call that fails is
+   listed as failed, not re-run offline, and is left out of the other metrics.
+3. **One committed summary per provider:** `evals/LATEST_RESULTS_fake.md` and `evals/LATEST_RESULTS_anthropic.md`
+   (the P8 prompt first asked for one shared file), so a full run for one provider never overwrites the other.
+   `--ids` runs and runs where every request failed do not update either file.
+4. **Which rows are not English** comes from the hand-written `notes` column: the row counts when it contains
+   "non-English" (as T19 does). The category also holds messy English (T20), and using `lib/input.js` to decide
+   would compare the detector with itself. New non-English rows need that note.
+5. **Vague terms** are the distinct terms the user is shown: the word-list scan plus the terms listed on items.
+6. **Rejection rate denominator** is every quote proposed on the first pass (final quoted + unverified items).
+7. **An expected item that the chosen checklist lacks** counts as a disagreement ("absent").
+8. **Bad test-set rows stop the run** (invalid JSON, unknown status, repeated id, wrong field count), so a typo in
+   a label is not counted as a tool mistake.
+9. **Exit code is 1** if a request failed, a quote was not grounded, or a quote was invented.
+10. **Vitest also includes `evals/**/*.test.js`** (`vite.config.js`).

@@ -11,5 +11,5 @@ export default defineConfig({
     proxy: { '/api': `http://localhost:${process.env.PORT || 8787}` },
   },
   build: { outDir: 'dist', emptyOutDir: true },
-  test: { root: '.', include: ['lib/**/*.test.js', 'api/**/*.test.js', 'server/**/*.test.js', 'web/src/**/*.test.{js,jsx}'] },
+  test: { root: '.', include: ['evals/**/*.test.js', 'lib/**/*.test.js', 'api/**/*.test.js', 'server/**/*.test.js', 'web/src/**/*.test.{js,jsx}'] },
 });

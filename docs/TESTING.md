@@ -7,7 +7,8 @@
 | Pipeline | extraction → verify → retry → unverified, with a scripted fake model | `lib/__tests__/pipeline.test.js` | `npm test` |
 | API | handler: 200/400/405/413/502, contract shape, no text in logs | `api/__tests__/` | `npm test` |
 | UI helpers | highlight segmenter, brief markdown builder | `web/src/**/*.test.js` | `npm test` |
-| Eval | 20-request test set vs hand labels | `evals/run_eval.js` | manual |
+| Eval scoring | CSV parser, metrics, failure handling (offline extractor only) | `evals/__tests__/` | `npm test` |
+| Eval | 20-request test set vs hand labels | `evals/run_eval.js` → `evals/LATEST_RESULTS_<provider>.md` (`fake` or `anthropic`) | manual |
 | Manual | checklist below | browser | before submission |
 
 Starter status: `npm test` → 25 passed (verifier 14 incl. known-bad and injection, rules 11).
