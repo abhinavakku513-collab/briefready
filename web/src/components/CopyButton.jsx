@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import Icon from './Icon.jsx';
 import { copyText } from '../lib/exportBrief.js';
 
 const SHOW_MS = 2000;
-const MESSAGE = { copied: 'Copied ✓', failed: 'Copy did not work in this browser. Select the text and copy it by hand.' };
+const MESSAGE = { copied: 'Copied', failed: 'Copy did not work in this browser. Select the text and copy it by hand.' };
 
 /**
  * A button that copies getText() and says so for 2 seconds. The live region is always in the page, so screen
@@ -27,6 +28,7 @@ export default function CopyButton({ getText, disabled = false, className, child
     <>
       <span aria-live="polite" className={`text-sm font-medium ${outcome === 'failed' ? 'text-rose-800' : 'text-emerald-800'}`}>
         {outcome && MESSAGE[outcome]}
+        {outcome === 'copied' && <Icon name="check" className="ml-1" />}
       </span>
       <button type="button" onClick={onClick} disabled={disabled} className={className}>
         {children}

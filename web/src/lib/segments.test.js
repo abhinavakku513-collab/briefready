@@ -132,13 +132,13 @@ describe('buildSegments', () => {
   });
 
   it('uses UTF-16 offsets when emoji (surrogate pairs) come before a mark', () => {
-    const text = '🚀🎂 Need a modern website';
+    const text = '\u{1F680}\u{1F382} Need a modern website';
     const start = text.indexOf('modern'); // 2 emoji = 4 code units, so 'modern' starts at 12, not 10
     expect(start).toBe(12);
     const segs = buildSegments(text, [vague(start, start + 6), item(text.indexOf('website'), text.length)]);
     expectCoverage(text, segs);
     expect(shape(segs)).toEqual([
-      ['🚀🎂 Need a ', null, null],
+      ['\u{1F680}\u{1F382} Need a ', null, null],
       ['modern', null, 'modern'],
       [' ', null, null],
       ['website', 'deliverable', null],

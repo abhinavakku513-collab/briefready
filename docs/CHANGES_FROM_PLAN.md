@@ -239,3 +239,25 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    uploaded the local key file.
 4. **`engines.node` is now `>=22.12 <25`.** With no upper bound, hosts pick the newest Node version, which we have not
    tested. Newer versions still work locally as far as npm is concerned; it only prints a warning.
+
+## Voice input ("Dictate" in the paste step)
+
+1. **Not in the Round 1 plan.** It only fills the request box, using the browser's Web Speech API. The server, the
+   verifier and the rules are unchanged: quotes are checked against the final text in the box.
+2. **Stop and Analyse end listening differently.** Stop lets the browser send the final version of the last words.
+   Analyse, "Try again" and passing the word limit end it at once, so late words cannot change text that was already
+   submitted. Words still shown in grey at that moment are not added.
+3. **The browser may stop by itself,** for example after a long silence. The button goes back to "Dictate"; it does not
+   restart on its own.
+4. **The button appears wherever the browser has the API,** which can include browsers other than Chrome and Edge. The note
+   names only those two, as asked.
+5. **No DOM test library was added.** `web/src/testing/miniDom.js` is a small test-only DOM, so `VoiceInput.test.jsx` can
+   click real buttons with a mocked `SpeechRecognition`.
+
+## Icons instead of emoji
+
+1. **All icons are inline SVGs** from `web/src/components/Icon.jsx`. The plain `?` and `–` status icons became SVGs too, so
+   the four status icons match. Every status still has its word.
+2. **Icons are always hidden from screen readers.** The word next to them, or the button's `aria-label`, carries the meaning.
+3. **`web/src/noSymbols.test.js` fails if an emoji or one of the old symbols returns,** in tests as well. A test that needs an
+   emoji writes it as an escape code.

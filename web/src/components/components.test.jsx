@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import RequestView from './RequestView.jsx';
 import ItemCard from './ItemCard.jsx';
+import ItemList from './ItemList.jsx';
 import BriefEditor from './BriefEditor.jsx';
 import QuestionsPanel from './QuestionsPanel.jsx';
 import { addPoint, changeQuestion, changeRow, createDraft, removeRow } from '../lib/briefEdits.js';
@@ -43,11 +44,20 @@ describe('RequestView', () => {
 
 describe('ItemCard', () => {
   it('shows a quote for a confirmed item, with the reasoning caption', () => {
-    const html = renderToStaticMarkup(<ItemCard item={items[0]} canShow onShow={() => {}} />);
+    const html = renderToStaticMarkup(<ItemCard item={items[0]} provider="anthropic" canShow onShow={() => {}} />);
     expect(html).toContain('<blockquote');
     expect(html).toContain('“website”');
     expect(html).toContain('model reasoning, not verified');
     expect(html).toContain('Show in request');
+  });
+
+  it('the caption says who gave the reason: the offline rules or the model', () => {
+    const captions = (provider) => {
+      const html = renderToStaticMarkup(<ItemList items={items} provider={provider} locatableIds={new Set()} onShow={() => {}} />);
+      return html.match(/\([^()]*not verified\)/g);
+    };
+    expect(captions('fake')).toEqual(items.map(() => '(rule-based reason, not verified)'));
+    expect(captions('anthropic')).toEqual(items.map(() => '(model reasoning, not verified)'));
   });
 
   it('shows sharper questions when the item has a ladder', () => {

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Icon from './Icon.jsx';
 import ItemCard from './ItemCard.jsx';
 import { STATUS, STATUS_ORDER } from '../lib/status.js';
 import { countByStatus } from '../lib/items.js';
@@ -6,9 +7,9 @@ import { countByStatus } from '../lib/items.js';
 const FILTERS = ['all', ...STATUS_ORDER];
 
 /**
- * @param {{items: object[], locatableIds: Set<string>, onShow: (itemId: string) => void}} props
+ * @param {{items: object[], provider: string, locatableIds: Set<string>, onShow: (itemId: string) => void}} props
  */
-export default function ItemList({ items, locatableIds, onShow }) {
+export default function ItemList({ items, provider, locatableIds, onShow }) {
   const [filter, setFilter] = useState('all');
   const counts = countByStatus(items);
   const shown = filter === 'all' ? items : items.filter((it) => it.status === filter);
@@ -33,7 +34,7 @@ export default function ItemList({ items, locatableIds, onShow }) {
                 pressed ? 'bg-slate-900 text-white ring-slate-900' : 'bg-white text-slate-800 ring-slate-300 hover:bg-slate-100'
               }`}
             >
-              {s && <span aria-hidden="true">{s.icon} </span>}
+              {s && <Icon name={s.icon} className="mr-1" />}
               {s ? s.word : 'All'} ({counts[f]})
             </button>
           );
@@ -46,7 +47,7 @@ export default function ItemList({ items, locatableIds, onShow }) {
         <ul className="mt-4 space-y-3">
           {shown.map((it) => (
             <li key={it.id}>
-              <ItemCard item={it} canShow={locatableIds.has(it.id)} onShow={onShow} />
+              <ItemCard item={it} provider={provider} canShow={locatableIds.has(it.id)} onShow={onShow} />
             </li>
           ))}
         </ul>

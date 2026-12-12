@@ -10,6 +10,7 @@ import ItemList from './components/ItemList.jsx';
 import BriefEditor from './components/BriefEditor.jsx';
 import QuestionsPanel from './components/QuestionsPanel.jsx';
 import Footer from './components/Footer.jsx';
+import Icon from './components/Icon.jsx';
 import { analyzeRequest, fetchHealth } from './api.js';
 import { createDraft, toEdits } from './lib/briefEdits.js';
 import { buildSegments } from './lib/segments.js';
@@ -185,7 +186,13 @@ export default function App() {
                 <RequestView segments={view.segments} flashItemId={flashItemId} />
                 <div className="space-y-6">
                   <Readiness readiness={view.readiness} />
-                  <ItemList items={view.items} locatableIds={view.locatableIds} onShow={showInRequest} />
+                  {/* From this result, not from /api/health: a failed model call falls back to the offline rules. */}
+                  <ItemList
+                    items={view.items}
+                    provider={result.meta?.provider}
+                    locatableIds={view.locatableIds}
+                    onShow={showInRequest}
+                  />
                 </div>
               </div>
             </section>
@@ -209,7 +216,7 @@ export default function App() {
                 onClick={newRequest}
                 className="rounded-lg border border-slate-300 bg-white px-4 py-2 font-semibold text-slate-900 hover:bg-slate-100"
               >
-                <span aria-hidden="true">↑ </span>New request
+                <Icon name="up" /> New request
               </button>
             </div>
           </>

@@ -11,7 +11,7 @@
 | Eval | 20-request test set vs hand labels | `evals/run_eval.js` → `evals/LATEST_RESULTS_<provider>.md` (`fake` or `anthropic`) | manual |
 | Manual | checklist below | browser | before submission |
 
-Current status: `npm test` → 375 passed in 24 files (lib 217, web 91, evals 43, api 24).
+Current status: `npm test` → 477 passed in 28 files (lib 222, web 186, evals 43, api 26).
 
 ## 2. Acceptance tests (must pass before submission)
 1. "Build a modern website quickly." → website; deliverable confirmed; design + deadline unclear; 7 missing;

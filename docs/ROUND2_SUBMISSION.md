@@ -5,11 +5,16 @@ Team hackmeduo: KA Abhinav, Shreya Chandel.
 BriefReady turns one vague client request into a draft brief. Every confirmed or unclear point shows the client's
 exact words. Anything the client did not say is marked Missing, not guessed.
 
+**The public build uses no AI model.** It labels requests with fixed rules (offline mode). The model path, which uses
+Claude, is built and unit-tested with a scripted model. It has not been run against the real API.
+
 ## 1. Working project link
 
-Hosted: [fill in: public URL]
+Hosted: <https://briefready-one-sooty.vercel.app/>
 
-Mode of the hosted link: [fill in: offline mode or model mode]
+Mode of the hosted link: offline mode, rule-based, with no AI model. We checked this on 12 December 2026.
+
+To try it, open the link, click "Vague website", then "Analyse request". No login is needed.
 
 Run it locally (Node.js 22.12 or newer; no API key needed):
 
@@ -20,12 +25,12 @@ npm run build
 npm start
 ```
 
-Open http://localhost:8787. Click "Vague website", then "Analyse request".
+Open http://localhost:8787 and follow the same steps.
 For development, run `npm run dev` and open http://localhost:5173.
 
 ## 2. Source-code repository
 
-[fill in: GitHub URL]
+<https://github.com/abhinavakku513-collab/briefready>
 
 ## 3. Updated project PDF
 
@@ -48,28 +53,39 @@ The replacement text for each changed section, and the screenshot list, are in
 **Cheap views**
 - Readiness score, with the arithmetic shown.
 - Vagueness ladder: sharper questions for each vague word.
-- Why-this-label line, marked "model reasoning, not verified".
+- Why-this-label line, marked "rule-based reason, not verified" in the public build. In the model path it says "model
+  reasoning, not verified".
 
-**Reliability**
+**Bonus: voice dictation**
+- A "Dictate" button fills the request box by voice, in Indian, US or UK English. The user checks the text, then
+  analyses it as usual. Quotes are checked against the final text in the box.
+- It appears only in browsers with speech recognition. Others show "Voice input works in Chrome and Edge."
+- Voice input uses the browser's built-in speech recognition. In Chrome the audio goes to Google's speech service, not
+  to our server.
+- [fill in: confirm voice input is on the hosted link. On 12 December 2026 it was only on the `dev` branch]
+
+**Reliability, in the public build**
 - Verifier: a quote must be found in the request, or it is not shown as the client's words.
-- One retry for failed quotes. If a quote fails again, the item becomes Unverified and shows a warning.
 - The browser checks each quote against the request again before showing it.
+- Rate limit: 20 requests per 10 minutes per visitor.
+- Input caps: 3,000 words and 100 KB per request.
+- The page shows an "Offline mode" badge and the line "Offline mode: rule-based labelling, no AI model."
+
+**Reliability, in the model path** (built and unit-tested, not run against the real API)
+- One retry for failed quotes. If a quote fails again, the item becomes Unverified and shows a warning.
 - Schema check: the server validates the model's answer with zod.
 - Forced tool call: the model can only answer through one fixed tool.
 - Offline fallback: rule-based labelling takes over when there is no key, the daily cap is reached or the model call
   fails. The user sees a warning or an "Offline mode" badge.
-- Rate limit: 20 requests per 10 minutes per visitor.
 - Daily cap: 300 model analyses per day.
-- Input caps: 3,000 words and 100 KB per request.
 - The API key stays on the server. No file under `web/` reads it, and it is not in the built page.
 
 The rate limit and daily cap are counted in memory, separately on each server instance. They stop casual abuse, not a
 determined attacker.
 
 **Not yet done**
-- Public hosting: [fill in: done on (date), or not done]
-- A recorded evaluation with the real model. All results so far are from offline mode.
-- The full 20-request test set. It has 13 requests, and none are real client messages.
+- Any run of the model path against the real API, including an evaluation. All results so far are from offline mode.
+- The full 20-request test set. It has 13 written requests, 0 real so far.
 - Labels made by two people. The current labels came with the starter kit (see section 8).
 - Survey, interviews and time study results.
 - Answer merge, scope drift check and client confirmation sheet.
@@ -80,10 +96,11 @@ determined attacker.
 |---|---|
 | Front end | React 19.3.1, Vite 8.4.2, Tailwind CSS 4.3.5 |
 | Server | Plain Node.js handlers. The same code runs under our local Node server and as Vercel functions |
-| Model | Claude through the Anthropic API, model id `claude-haiku-5-5` (set in `.env.example`) |
+| Labelling in the public build | Our own rule-based labeller (offline mode), no AI model |
+| Model path (built, not run against the real API) | Claude through the Anthropic API, model id `claude-haiku-5-5` (set in `.env.example`) |
 | Model client | `@anthropic-ai/sdk` 1.20.0 |
 | Schema check | zod 4.6.7 |
-| Offline mode | Our own rule-based labeller, no model |
+| Voice input | The browser's Web Speech API. No library and no server code |
 | Tests | Vitest 5.1.2 |
 | Storage | None. No database and no accounts |
 
@@ -94,7 +111,7 @@ Browser: paste text, click "Analyse request"
   -> POST /api/analyze
   -> rate limit, size, word and language checks
   -> choose the website or generic checklist
-  -> label each item (Claude or offline rules)
+  -> label each item (offline rules in the public build; Claude in the model path)
   -> check the answer against the schema
   -> verify every quote; retry once; otherwise mark Unverified
   -> build the questions and readiness score with fixed rules
@@ -108,7 +125,7 @@ Browser: check quotes again, then show the split view, brief and questions
 - Missing items never carry a quote. Unverified items score 0.
 
 **Prompt-injection controls**
-- The request is sent inside `<client_request>` tags, and the model is told it is data. A closing tag typed inside the
+- In the model path, the request is sent inside `<client_request>` tags, and the model is told it is data. A closing tag typed inside the
   request is escaped.
 - The model fills in only the status, quote, reason and vague words. Our code writes the questions and the brief.
 - Invented quotes fail the verifier.
@@ -118,22 +135,25 @@ Browser: check quotes again, then show the split view, brief and questions
 **Privacy**
 - Requests are not stored. Server logs hold counts, timings and statuses, not request text.
 - In model mode the text goes to Anthropic. The page footer says so and links Anthropic's Commercial Terms.
-- In offline mode the text goes only to our server.
+- In offline mode, which the public build uses, the text goes only to our server.
+- Voice input uses the browser's built-in speech recognition. In Chrome the audio goes to Google's speech service, not
+  to our server.
 - The page asks users to remove names and contact details before pasting.
 
 **Accessibility**
 - Every status has an icon and a word. Highlights differ by underline style as well as colour.
-- All controls are standard buttons, checkboxes and text fields, with a visible focus outline. Results are announced to
+- All controls are standard buttons, checkboxes, menus and text fields, with a visible focus outline. Results are announced to
   screen readers.
 - We calculated the contrast of 17 text and background colour pairs. The lowest is 4.77:1, for the placeholder text.
 - Screen reader test: [fill in: which reader, date, result, or "not done"]
 
 **Hosting**
-- `vercel.json` is set up for Vercel. Any Node host also works with `npm run build` and `npm start`.
+- The public build runs on Vercel, in offline mode. Any Node host also works with `npm run build` and `npm start`.
+- The steps and the post-deploy check are in [DEPLOY.md](DEPLOY.md).
 - The host needs `LLM_PROVIDER`, `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` for model mode.
 
 **Tests**
-- `npm test` on 12 December 2026: 375 passed in 24 files.
+- `npm test` on 12 December 2026: 477 passed in 28 files.
 - They cover the verifier, pipeline, API, evaluation scoring and page components. They use no network, and the model is
   replaced by a scripted one. There are no automated browser tests.
 
@@ -155,16 +175,16 @@ requests. The full report is [LATEST_RESULTS_fake.md](../evals/LATEST_RESULTS_fa
 
 | Promised in Round 1 | What shipped | Why |
 |---|---|---|
-| A language model labels every request | The model, plus an offline rule-based fallback | The model can fail, time out or have no key. The page should still work |
+| A language model labels every request | Offline rules label requests in the public build. The model path is built and unit-tested, but not run against the real API | The page works with no key and no cost |
 | A ranked list of questions | Questions built from fixed checklist text and the client's quote, not written by the model | Nothing can be invented in a message sent to the client |
 | A brief the user can edit and questions they can copy | Copy, download as `.md`, and print for the brief; copy for the questions | Users need to get the brief out of the page |
-| Serverless function on Vercel | The same handlers on Vercel or on a local Node server | Anyone can run the full app without a Vercel account |
-| No limit on use | Rate limit and daily model cap | The link is public and each model call costs money |
+| Serverless function on Vercel | Hosted on Vercel. The same handlers also run on a local Node server | Anyone can run the full app without a Vercel account |
+| No limit on use | Rate limit and daily model cap | The link is public, and each call would cost money if the model were turned on |
 | One retry when a quote fails | One retry, 20 seconds per call, and no extra retries by the SDK | Two slow calls still finish inside the 60-second host limit |
 | The verifier checks quotes on the server | The browser and the copied brief check them again | A mismatch can never appear as the client's words |
 | The notice appears on every export | On screen, in the copied brief, the download and the printed page. Not in the copied questions | The questions are addressed to the client |
 | Name the provider's retention policy | The footer names Anthropic and links its Commercial Terms. It states no retention period | [fill in: retention terms once read, or "not read yet"] |
-| Measure on 20 requests in build week 3 | 13 requests, offline mode only | The other 7 are not written or collected yet |
+| Measure on 20 requests in build week 3 | 13 written requests, 0 real so far. Offline mode only | The other 7 are not written or collected yet |
 | Two people label every request | The labels came with the starter kit | [fill in: plan and date for the two-person labelling] |
 | Answer merge in build week 4 | Moved to Round 3 | It was second on our Round 1 cut list. The core flow came first |
 
@@ -176,10 +196,10 @@ Smaller decisions are recorded in [CHANGES_FROM_PLAN.md](CHANGES_FROM_PLAN.md).
 |---|---|
 | Survey (target 15 to 20) | [fill in: n responses] |
 | Interviews (target 3 to 5) | [fill in: n interviews] |
-| Test set (target 20) | 13 written requests, 0 real ones |
+| Test set (target 20) | 13 written requests, 0 real so far |
 | Two-person labelling | Not recorded. No agreement between labellers has been measured |
 | Time study (target 5 to 8 freelancers) | [fill in: n people, or "not started"] |
-| Model evaluation | No recorded run |
+| Model evaluation | Not run. The model path has not been run against the real API |
 
 ## 7. Three major improvements for Round 3
 
@@ -211,9 +231,15 @@ Smaller decisions are recorded in [CHANGES_FROM_PLAN.md](CHANGES_FROM_PLAN.md).
 ## 8. Team contributions and disclosure
 
 **Contributions**
-- **KA Abhinav:** product, research, frontend, document. [fill in: anything else Abhinav did]
-- **Shreya Chandel:** backend, model, evaluation. [fill in: anything else Shreya did]
-- All commits in the repository so far are under KA Abhinav's name. [fill in: how the team shared the work and the commits]
+We built this together.
+
+Planned roles from Round 1 (a plan, not a record of who did what):
+- **KA Abhinav:** product, research, frontend, document.
+- **Shreya Chandel:** backend, model, evaluation.
+
+In practice: [fill in: who did what, and how the team shared the work and the commits]
+
+All commits in the repository so far are under KA Abhinav's name.
 
 **Use of AI**
 - The Round 1 document was drafted with an AI assistant.
@@ -228,4 +254,5 @@ Smaller decisions are recorded in [CHANGES_FROM_PLAN.md](CHANGES_FROM_PLAN.md).
 **Libraries:** React, Vite, Tailwind CSS, zod, Vitest and `@anthropic-ai/sdk`. `concurrently` runs the two development
 servers.
 
-**Model in the product:** Claude, model id `claude-haiku-5-5`. Offline mode uses no model.
+**Model in the product:** none in the public build, which runs on fixed rules. The model path is set up for Claude, model id
+`claude-haiku-5-5`. It is built and unit-tested, but it has not been run against the real API.

@@ -298,7 +298,8 @@ No component libraries, no new dependencies. Plain JSX, function components, hoo
    - RequestView.jsx: the original text with <mark> segments from buildSegments; whitespace preserved
      (whitespace-pre-wrap); each mark has status styling from DESIGN.md §2 incl. underline style, title and
      aria-label; an id `span-<itemId>` on the first segment of each item for scrolling; a small legend.
-   - StatusBadge.jsx: icon + word for each status (✓ Confirmed, ? Unclear, – Missing, ⚠ Unverified).
+   - StatusBadge.jsx: icon + word for each status (check mark Confirmed, question mark Unclear, dash Missing,
+     warning triangle Unverified).
    - ItemList.jsx + ItemCard.jsx: filter buttons All/Confirmed/Unclear/Missing/Unverified with counts;
      card = badge, label, quote as a blockquote (only when status is confirmed/unclear), "Why this label"
      line with the small caption "model reasoning, not verified", ladder questions under "Sharper questions"
@@ -340,7 +341,7 @@ web/src/App.jsx and web/src/components/*. This phase completes the scored workfl
 3. web/src/components/CopyBar.jsx — buttons "Copy brief" (Markdown from buildBriefMarkdown with edits),
    "Download .md" (Blob, filename brief-YYYY-MM-DD.md), "Print" (window.print with a print stylesheet that
    hides inputs chrome and shows the textarea values). Copy uses navigator.clipboard.writeText with a
-   fallback (hidden textarea + document.execCommand('copy')) for non-secure contexts; shows "Copied ✓" for
+   fallback (hidden textarea + document.execCommand('copy')) for non-secure contexts; shows "Copied" for
    2 s in an aria-live region.
 4. Add a "New request" button that scrolls back to Step 1 and keeps the text.
 5. Make sure lib/brief.js, lib/questions.js, lib/vagueTerms.js, lib/checklists.js and lib/readiness.js are

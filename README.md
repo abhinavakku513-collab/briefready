@@ -8,7 +8,12 @@ shown as the client's words.
 
 Team hackmeduo: KA Abhinav, Shreya Chandel.
 
-**Hosted link:** [fill in: public URL]
+**Live link:** <https://briefready-one-sooty.vercel.app/>
+
+**Try it:** open the link, click "Vague website", then "Analyse request". No login or key needed.
+
+**No AI model in the public build.** The live link labels requests with fixed rules (offline mode). The code path that
+uses Claude is built and unit-tested, but it has not been run against the real API.
 
 ## Quick start
 
@@ -22,7 +27,8 @@ cp .env.example .env
 ```
 
 To use Claude instead of the offline rules, edit `.env`: set `LLM_PROVIDER=anthropic` and add your
-`ANTHROPIC_API_KEY`. The model is set by `ANTHROPIC_MODEL`. Never commit `.env`.
+`ANTHROPIC_API_KEY`. The model is set by `ANTHROPIC_MODEL`. Never commit `.env`. We have not run this path against the
+real API yet.
 
 ### Run
 
@@ -38,7 +44,7 @@ Other commands:
 | Command | What it does |
 |---|---|
 | `npm run dev` | Development mode: page on http://localhost:5173, API on http://localhost:8787 |
-| `npm test` | Runs the tests (375 passed). No network or key needed |
+| `npm test` | Runs the tests (477 passed). No network or key needed |
 | `node evals/run_eval.js --provider fake` | Runs the test set in offline mode and rewrites `evals/LATEST_RESULTS_fake.md` |
 | `node evals/run_eval.js --provider anthropic` | Runs the test set with Claude. Needs a key and costs money |
 
