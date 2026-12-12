@@ -53,7 +53,8 @@ The replacement text for each changed section, and the screenshot list, are in
 **Cheap views**
 - Readiness score, with the arithmetic shown.
 - Vagueness ladder: sharper questions for each vague word.
-- Why-this-label line, marked "model reasoning, not verified".
+- Why-this-label line, marked "rule-based reason, not verified" in the public build. In the model path it says "model
+  reasoning, not verified".
 
 **Bonus: voice dictation**
 - A "Dictate" button fills the request box by voice, in Indian, US or UK English. The user checks the text, then
@@ -152,7 +153,7 @@ Browser: check quotes again, then show the split view, brief and questions
 - The host needs `LLM_PROVIDER`, `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` for model mode.
 
 **Tests**
-- `npm test` on 12 December 2026: 476 passed in 28 files.
+- `npm test` on 12 December 2026: 477 passed in 28 files.
 - They cover the verifier, pipeline, API, evaluation scoring and page components. They use no network, and the model is
   replaced by a scripted one. There are no automated browser tests.
 

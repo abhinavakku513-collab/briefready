@@ -85,7 +85,7 @@ words beside each point. Survey question 10 tests it.
 | Voice input | The browser's Web Speech API | No library and no server code |
 | Server and hosting | Plain Node.js handlers. Run on Vercel or any Node host | No database, no accounts. A model key, if set, stays on the server. Hosted at https://briefready-one-sooty.vercel.app/ |
 | Verifier | Custom JavaScript, 44 lines plus a 52-line text normaliser | Unit tests include known bad quotes |
-| Tests | Vitest 5.1.2 | 476 tests pass in 28 files (12 December 2026) |
+| Tests | Vitest 5.1.2 | 477 tests pass in 28 files (12 December 2026) |
 | Cost and latency | Not measured for the model | Offline mode: mean 22 ms per request, N = 13 |
 
 ## Section 10: first results (add after the metrics table)

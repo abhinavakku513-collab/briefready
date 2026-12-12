@@ -186,7 +186,13 @@ export default function App() {
                 <RequestView segments={view.segments} flashItemId={flashItemId} />
                 <div className="space-y-6">
                   <Readiness readiness={view.readiness} />
-                  <ItemList items={view.items} locatableIds={view.locatableIds} onShow={showInRequest} />
+                  {/* From this result, not from /api/health: a failed model call falls back to the offline rules. */}
+                  <ItemList
+                    items={view.items}
+                    provider={result.meta?.provider}
+                    locatableIds={view.locatableIds}
+                    onShow={showInRequest}
+                  />
                 </div>
               </div>
             </section>

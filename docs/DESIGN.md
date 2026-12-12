@@ -13,8 +13,8 @@
 │  text with highlights:                │  Filter: All · Confirmed · Unclear · Missing · Unverified │
 │   confirmed = green bg + solid underl.│  Item cards: [icon+STATUS] Label                          │
 │   unclear   = amber bg + dashed underl│    “quote” (blockquote style, only if verified)           │
-│   vague word = dotted underline       │    Why this label: … (marked "model reasoning, not        │
-│  clicking a card scrolls/flashes span │     verified")                                            │
+│   vague word = dotted underline       │    Why this label: … (who gave the reason,                │
+│  clicking a card scrolls/flashes span │     "not verified"; see below)                            │
 │                                       │    Sharper questions (ladder) for vague words             │
 ├─ Step 3: Brief (editable) ───────────────────────────────── [Copy brief] [Download .md] ─────────┤
 │ Original request (blockquote) · Deliverables checklist (status icon + word per item)             │
@@ -26,6 +26,10 @@
 └──────────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 Mobile: split view stacks (request above list).
+
+"Why this label" ends with who gave the reason, taken from `meta.provider` of that result:
+- offline rules (`fake`): "(rule-based reason, not verified)". This includes results that fell back from the model.
+- model: "(model reasoning, not verified)".
 
 ## 2. Status visuals (never colour alone)
 | Status | Icon | Text label | Colours (Tailwind) |
