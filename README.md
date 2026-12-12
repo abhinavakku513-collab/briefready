@@ -10,7 +10,9 @@ Team hackmeduo: KA Abhinav, Shreya Chandel.
 
 **Hosted link:** [fill in: public URL]
 
-## Setup
+## Quick start
+
+### Setup
 
 You need Node.js 22.12 or newer. No API key is needed for offline mode.
 
@@ -22,7 +24,7 @@ cp .env.example .env
 To use Claude instead of the offline rules, edit `.env`: set `LLM_PROVIDER=anthropic` and add your
 `ANTHROPIC_API_KEY`. The model is set by `ANTHROPIC_MODEL`. Never commit `.env`.
 
-## Run
+### Run
 
 Build and run the app at http://localhost:8787:
 
@@ -55,7 +57,7 @@ Other commands:
 | [docs/SETUP.md](docs/SETUP.md) | Longer setup notes |
 | [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) | Build phases |
 | [evals/LATEST_RESULTS_fake.md](evals/LATEST_RESULTS_fake.md) | Latest offline-mode results |
-| [prompts/CLAUDE_CODE_PROMPTS.md](prompts/CLAUDE_CODE_PROMPTS.md) | Prompts used to build the app |
+| [docs/build-process/](docs/build-process/README.md) | Prompts used to build the app, phase by phase |
 
 ## Layout
 
@@ -66,6 +68,12 @@ server/     local Node server: /api/* and the built page
 web/        React app
 evals/      test set, evaluation runner and results
 scripts/    optional live check against the Anthropic API
-prompts/    Claude Code prompts
-docs/       project documents
+docs/       project documents; docs/build-process/ holds the Claude Code prompts
 ```
+
+## How this was built
+
+The team designed BriefReady in Round 1. The core checking logic and the first docs came from an AI-assisted starter kit
+made with Claude. The app was then built phase by phase with Claude Code, from the prompts in
+[docs/build-process/](docs/build-process/README.md). The team made the scope decisions, reviewed the code, and ran the
+tests and manual checks. The full disclosure is in section 8 of [docs/ROUND2_SUBMISSION.md](docs/ROUND2_SUBMISSION.md).

@@ -48,7 +48,7 @@ edit brief → copy brief and questions. Anything that does not serve that flow 
 ## Where things are
 - Safety core (done, tested): `lib/normalize.js`, `lib/verifier.js`, `lib/checklists.js`, `lib/vagueTerms.js`, `lib/readiness.js`
 - API contract: `docs/ARCHITECTURE.md` §3. Status rules: `docs/PRD.md` §4. UI spec: `docs/DESIGN.md`
-- Plan: `docs/IMPLEMENTATION_PLAN.md`. Prompts: `prompts/CLAUDE_CODE_PROMPTS.md`. Test set: `evals/testset.csv`
+- Plan: `docs/IMPLEMENTATION_PLAN.md`. Prompts: `docs/build-process/CLAUDE_CODE_PROMPTS.md`. Test set: `evals/testset.csv`
 
 ## How to work
 - One prompt (phase) per session. Before coding, state the plan in a few bullets and the tests you will add.

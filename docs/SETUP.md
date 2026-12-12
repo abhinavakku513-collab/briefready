@@ -33,4 +33,4 @@ git push -u origin main
 
 ## 5. Claude Code
 Open a terminal in the repo root and run `claude`. It reads `CLAUDE.md` automatically. Paste one prompt from
-`prompts/CLAUDE_CODE_PROMPTS.md` per session. Read its plan before letting it edit. Commit after each green phase.
+`docs/build-process/CLAUDE_CODE_PROMPTS.md` per session. Read its plan before letting it edit. Commit after each green phase.

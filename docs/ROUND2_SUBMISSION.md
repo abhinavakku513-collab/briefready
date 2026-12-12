@@ -221,7 +221,7 @@ Smaller decisions are recorded in [CHANGES_FROM_PLAN.md](CHANGES_FROM_PLAN.md).
   readiness score), the prompts, and the 13 test requests with their labels. We have changed one label since.
 - The first commit contains the starter kit and the first build phases (P0 to P2) together.
 - The app was built with Claude Code from those prompts. They are in
-  [CLAUDE_CODE_PROMPTS.md](../prompts/CLAUDE_CODE_PROMPTS.md).
+  [CLAUDE_CODE_PROMPTS.md](build-process/CLAUDE_CODE_PROMPTS.md).
 - This document was also drafted with Claude Code.
 - The team reviewed and tested the code, and made the scope and design decisions.
 

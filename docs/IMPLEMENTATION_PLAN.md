@@ -1,7 +1,7 @@
 # Implementation plan (Round 2)
 
 Each phase has an exit check. Do them in order; one Claude Code session per phase. The matching prompt is in
-`prompts/CLAUDE_CODE_PROMPTS.md`. Commit after every green exit check.
+`docs/build-process/CLAUDE_CODE_PROMPTS.md`. Commit after every green exit check.
 
 | Phase | Name | Prompt | Exit check |
 |---|---|---|---|
