@@ -54,9 +54,9 @@ Empty (examples visible) · validating (word counter red past limit, button disa
 
 ## Deliverables checklist
 - [x] Deliverable: "website"
-- [~] Design direction: unclear ("modern")
-- [ ] Pages / page count: missing
-- [!] Budget: unverified (check manually)
+- [~] Design direction: To be confirmed (client wrote "modern")
+- [ ] Pages / page count: To be confirmed
+- [!] Budget: To be confirmed (check manually)
 
 ## Confirmed requirements
 - Deliverable: "website" (client's words)
@@ -73,3 +73,5 @@ Empty (examples visible) · validating (word counter red past limit, button disa
 
 Readiness: 20% (1 confirmed × 1 + 2 unclear × 0.5 = 2 of 10). Measures checklist coverage, not request quality.
 ```
+With no confirmed requirement, that section starts with `- To be confirmed`, followed by any points the user added.
+Other empty sections read `- None`.

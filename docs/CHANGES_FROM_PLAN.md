@@ -26,7 +26,8 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    caller passes unverified data.
 7. **Unverified items in the brief** are listed under "Missing decisions" as `- Label (unverified, check
    manually)`, since they are open points.
-8. **Empty sections** are written as `- None` so every heading is always present.
+8. **Empty sections** are written as `- None` so every heading is always present ("Confirmed requirements" reads
+   `- To be confirmed` since the P6 follow-up).
 9. **Line breaks** inside rows and questions are collapsed to single spaces so each stays one Markdown list
    item. The original request keeps its lines (each prefixed with "> ").
 10. **No notice in the questions text (decided).** `buildQuestionsText` produces a message addressed to the
@@ -149,3 +150,35 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
 12. **Extra tests:** `web/src/lib/items.test.js`, `web/src/api.test.js`, `web/src/examples.test.js` (examples
     must equal `evals/testset.csv`) and `web/src/components/components.test.jsx` (server-rendered markup:
     mark ids/labels, HTML in the request is escaped, no quote on unverified or missing cards).
+
+## P6: editable brief, questions, copy, download, print
+
+1. **Edited questions are tagged in the brief.** PRD §3 step 6 says anything the user types is marked "added by
+   you", so `buildBriefMarkdown` adds "(added by you)" to a question with `addedByYou: true` (new optional field in
+   `edits.questions`). `buildQuestionsText` never adds the tag, because that message is addressed to the client.
+2. **Screen and copied wording differed for open items.** Replaced by the P6 follow-up below: both now say
+   "To be confirmed".
+3. **An added point has no label in the copied brief** ("- Extra hosting notes (added by you)", as in DESIGN §5).
+   The label "Added point" is for the screen and the printed page.
+4. **"Client's words" means exactly the quote.** The tag compares the text with the quote character by character,
+   so "modern website" typed over "website" is "added by you" even though the request contains it.
+5. **Edits never change the checklist or the readiness score.** Both describe what the client wrote. Removing or
+   rewriting a confirmed row leaves its checklist line as it was.
+6. **Questions are rebuilt in the browser** with `buildQuestions` from the displayed items, like readiness in P5.
+   They equal the server's list unless the browser rejected a quote, in which case 'You wrote "..."' is not shown.
+7. **Questions are edited in a textarea**, not a one-line input: most are longer than one line. Line breaks are
+   flattened in the copy (P1 item 9).
+8. **Blank rows and blank questions** are left out of the copy, the download and the printed page.
+   "Copy questions" is disabled when no question is ticked.
+9. **File name uses the local date**, not the UTC date.
+10. **A failed copy shows a message** that stays until the next try.
+11. **Print** shows the notice, the brief, the ticked questions and the readiness line. Steps 1 and 2 and all controls
+    are hidden, and the text of each textarea is printed as a paragraph so long text is not cut off.
+12. **"New request" keeps the results and edits** on screen until the next analysis, which replaces all of them.
+13. **Browser-safe test** follows imports, so it also covers `verifier.js`, `normalize.js` and `input.js`.
+
+## P6 follow-up: "To be confirmed" in the copied brief
+
+14. **Open checklist rows in the copied and downloaded brief read "To be confirmed"**, like the screen (DESIGN §5
+    updated): missing, unclear (`client wrote "..."`) and unverified (`check manually`). "Confirmed requirements"
+    reads `- To be confirmed` when no confirmed row is left; points the user added are listed after that line.

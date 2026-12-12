@@ -13,3 +13,21 @@
     color: inherit;
   }
 }
+
+/* Printed page = notice + draft brief + questions. Parts that are only for the screen carry `print:hidden`, and
+   each textarea has a `print:block` copy of its text next to it (see BriefEditor and QuestionsPanel). */
+@media print {
+  @page {
+    margin: 16mm;
+  }
+
+  body > #root > div {
+    min-height: 0;
+    background: white;
+  }
+
+  main {
+    max-width: none;
+    padding: 1rem 0 0;
+  }
+}
