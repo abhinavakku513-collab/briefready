@@ -38,6 +38,8 @@ function send(res, status, body) {
 
 /** Read the raw body from the stream. Over the limit it keeps draining (so the client gets the 413). */
 function readStream(req) {
+  // Already read by the host (Vercel, when req.body has no parsed value): 'end' would never fire again.
+  if (req.readableEnded) return Promise.resolve({ raw: '' });
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;

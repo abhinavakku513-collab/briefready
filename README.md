@@ -55,6 +55,7 @@ Other commands:
 | [docs/SECURITY.md](docs/SECURITY.md) | Prompt injection, privacy and accessibility controls |
 | [docs/TESTING.md](docs/TESTING.md) | Test layers, acceptance tests and manual checks |
 | [docs/SETUP.md](docs/SETUP.md) | Longer setup notes |
+| [docs/DEPLOY.md](docs/DEPLOY.md) | Hosting on Vercel, Render or Railway, and the post-deploy check |
 | [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) | Build phases |
 | [evals/LATEST_RESULTS_fake.md](evals/LATEST_RESULTS_fake.md) | Latest offline-mode results |
 | [docs/build-process/](docs/build-process/README.md) | Prompts used to build the app, phase by phase |

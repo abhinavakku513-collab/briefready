@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "description": "BriefReady: turn a vague client request into a draft brief where every line traces back to what the client said.",
-  "engines": { "node": ">=22.12" },
+  "engines": { "node": ">=22.12 <25" },
   "scripts": {
     "dev": "concurrently -k -n api,web -c blue,green \"node --watch server/server.js\" \"vite\"",
     "dev:api": "node --watch server/server.js",

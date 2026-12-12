@@ -1,0 +1,14 @@
+# Files the Vercel CLI must not upload. Its default list covers node_modules and .env.local, but NOT .env.
+.env
+.env.*
+!.env.example
+
+# Not needed to build or run the app
+.claude/
+docs/
+evals/
+prompts/
+scripts/
+web/dist/
+**/__tests__/
+*.log

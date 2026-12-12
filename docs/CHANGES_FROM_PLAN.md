@@ -227,3 +227,15 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
 1. A comment line from .env was printed during a repo search in P9; it held no key. Deny rules added.
 2. `.env` deny rules narrowed so `.env.example` is readable, and matching PowerShell rules added (including `git push` and `vercel --prod`); they reduce accidental reads but are not a security boundary.
 3. `.gitignore` now ignores `.env` and `.env.*` except `.env.example`, so `.env.production`, `.env.development` and similar files cannot be committed by accident.
+
+## P10: hosting
+
+1. **The rate limiter reads a host-specific address header** on Render (`cf-connecting-ip`) and Railway (`x-real-ip`).
+   Before this, it trusted the first `x-forwarded-for` entry everywhere, and on Render a visitor can forge that entry to
+   get a fresh limit. Limits and counting are unchanged. Details are in `docs/DEPLOY.md` section 5.
+2. **`api/analyze.js` answers 400 when the host has already read the body and `req.body` is undefined.** Before, it
+   waited for a stream event that never came. The app always sends JSON, so its own requests were not affected.
+3. **`.vercelignore` added.** The Vercel CLI's default ignore list does not include `.env`, so `vercel` could have
+   uploaded the local key file.
+4. **`engines.node` is now `>=22.12 <25`.** With no upper bound, hosts pick the newest Node version, which we have not
+   tested. Newer versions still work locally as far as npm is concerned; it only prints a warning.

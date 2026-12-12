@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeAll, afterAll, afterEach, onTestFinished, vi } from 'vitest';
 import fs from 'node:fs';
+import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
@@ -334,6 +335,48 @@ describe('handler with a pre-parsed body (Vercel style)', () => {
     await handler(baseReq({ body: { text: T01 } }), res);
     expect(res.statusCode).toBe(200);
     expect(JSON.parse(res.body).items).toHaveLength(10);
+  });
+
+  /**
+   * A real HTTP server that does what Vercel does: reads the whole body first, then exposes it through a lazy
+   * req.body getter. The stream is already finished when the handler runs.
+   */
+  async function serveLikeVercel(handler) {
+    const server = http.createServer(async (req, res) => {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const raw = Buffer.concat(chunks).toString('utf8');
+      const type = req.headers['content-type'];
+      Object.defineProperty(req, 'body', {
+        get: () => (type === 'application/json' ? JSON.parse(raw) : type?.startsWith('text/plain') ? raw : undefined),
+      });
+      await handler(req, res);
+    });
+    await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+    onTestFinished(() => new Promise((resolve) => server.close(resolve)));
+    return `http://127.0.0.1:${server.address().port}`;
+  }
+
+  it('works over real HTTP when the stream is used up and req.body is parsed', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const url = await serveLikeVercel(createAnalyzeHandler({ getExtractor: offlineOnly }));
+    const ok = await postJson(url, { text: T01 });
+    expect(ok.status).toBe(200);
+    expect(Object.keys(await ok.json()).sort()).toEqual([...CONTRACT_KEYS].sort());
+    expect((await postJson(url, '{"text": ')).status).toBe(400);
+    expect((await postJson(url, { text: 'x'.repeat(110 * 1024) })).status).toBe(413);
+  });
+
+  it('answers 400 instead of hanging when the stream is used up and req.body is undefined', async () => {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    const url = await serveLikeVercel(createAnalyzeHandler({ getExtractor: offlineOnly }));
+    const res = await fetch(`${url}/api/analyze`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/xml' },
+      body: '<x/>',
+      signal: AbortSignal.timeout(2000),
+    });
+    expect(res.status).toBe(400);
   });
 
   it('a req.body getter that throws (bad JSON on Vercel) → 400', async () => {
