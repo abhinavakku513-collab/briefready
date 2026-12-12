@@ -92,7 +92,7 @@ export default function VoiceInput({ text, onTextChange, loading, overLimit }) {
     setListening(false);
   }
 
-  if (!Recognition) return <p className="mt-1 text-sm text-slate-600">Voice input works in Chrome and Edge.</p>;
+  if (!Recognition) return <p className="mt-1 text-sm text-slate-600">Voice input works in desktop Chrome. On a phone, use your keyboard's microphone button.</p>;
 
   return (
     <div className="mt-1">

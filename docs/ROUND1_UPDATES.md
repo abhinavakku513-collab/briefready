@@ -31,7 +31,9 @@ We added five things that were not in the plan:
 - **Ways to take the brief out.** The user can copy it, download it or print it.
 - **Limits on use.** A rate limit protects the public link. A daily cap is ready for when the model is turned on.
 - **Voice dictation (bonus).** The user can speak the request instead of typing it. Voice input uses the browser's
-  built-in speech recognition. In Chrome the audio goes to Google's speech service, not to our server.
+  built-in speech recognition. In Chrome the audio goes to Google's speech service, not to our server. BriefReady never
+  receives or stores audio. It worked in desktop Chrome with a real microphone. It is not available in Safari on iPhone.
+  Edge and Android Chrome are not tested.
 
 Three planned features moved to later rounds: answer merge, the scope drift check and the client confirmation sheet.
 
@@ -67,7 +69,7 @@ words beside each point. Survey question 10 tests it.
 | Why-this-label line | One-sentence reason, marked as reasoning, not verified | Cheap view | Built |
 | Offline mode | Rule-based labelling with no AI model or key | New | Built. The public build uses this |
 | Model labelling | Claude labels the request; failed quotes are retried once | Core | Built and unit-tested. Not run against the real API |
-| Voice dictation | Fills the request box by voice, using the browser's speech recognition | New, bonus | Built |
+| Voice dictation | Fills the request box by voice, using the browser's speech recognition. Hidden when the browser has none | New, bonus | Built. Tested in desktop Chrome only |
 | Rate limit and daily cap | Limits use of a public link. The daily cap counts model calls only | New | Built |
 | Checklists by project type | Website and generic checklists work. App, design and video do not have their own | Round 3 | Partly built |
 | Client confirmation sheet | A page the client uses to confirm open points | Later | Not built |
@@ -176,7 +178,7 @@ The main libraries are React, Vite, Tailwind CSS, zod, Vitest and `@anthropic-ai
 | Section 1, last paragraph | The survey and interviews are reported in section 3 with their real sample sizes. The alternatives table still marks tools we have not tested. |
 | Section 5, "BriefReady (planned)" | BriefReady |
 | Section 7, last paragraph ("Later, the user can paste the client's reply") | Pasting the client's reply is planned for Round 3. |
-| Section 9, "We will not say nothing is stored until..." | BriefReady stores no requests, and its logs hold no request text. The public build uses no AI model, so the text goes only to our server. In model mode Anthropic would receive the text under its Commercial Terms. Voice input uses the browser's built-in speech recognition. In Chrome the audio goes to Google's speech service, not to our server. [fill in: retention terms once read] |
+| Section 9, "We will not say nothing is stored until..." | BriefReady stores no requests, and its logs hold no request text. The public build uses no AI model, so the text goes only to our server. In model mode Anthropic would receive the text under its Commercial Terms. Voice input uses the browser's built-in speech recognition. In Chrome the audio goes to Google's speech service, not to our server. BriefReady never receives or stores audio. [fill in: retention terms once read] |
 | Section 9, "A fixed notice appears on screen and on every export" | A fixed notice appears on screen, in the copied brief, in the download and on the printed page. It is not in the copied questions, because those are addressed to the client. |
 | Section 9, "Screen reader output has been tested in at least one reader" | [fill in: which reader and date. Delete the sentence if no test was done] |
 | Section 13, open items | [fill in: current status of each item] |

@@ -59,10 +59,12 @@ The replacement text for each changed section, and the screenshot list, are in
 **Bonus: voice dictation**
 - A "Dictate" button fills the request box by voice, in Indian, US or UK English. The user checks the text, then
   analyses it as usual. Quotes are checked against the final text in the box.
-- It appears only in browsers with speech recognition. Others show "Voice input works in Chrome and Edge."
+- The button is hidden when the browser has no speech recognition. A short note is shown instead.
 - Voice input uses the browser's built-in speech recognition. In Chrome the audio goes to Google's speech service, not
-  to our server.
-- [fill in: confirm voice input is on the hosted link. On 12 December 2026 it was only on the `dev` branch]
+  to our server. BriefReady never receives or stores audio.
+- The button is on the hosted link. We tested voice input in desktop Chrome with a real microphone, and it worked. It is
+  not available in Safari on iPhone, where the keyboard's own microphone button can be used instead, and we have not
+  tested Edge or Android Chrome.
 
 **Reliability, in the public build**
 - Verifier: a quote must be found in the request, or it is not shown as the client's words.
@@ -137,7 +139,7 @@ Browser: check quotes again, then show the split view, brief and questions
 - In model mode the text goes to Anthropic. The page footer says so and links Anthropic's Commercial Terms.
 - In offline mode, which the public build uses, the text goes only to our server.
 - Voice input uses the browser's built-in speech recognition. In Chrome the audio goes to Google's speech service, not
-  to our server.
+  to our server. BriefReady never receives or stores audio.
 - The page asks users to remove names and contact details before pasting.
 
 **Accessibility**

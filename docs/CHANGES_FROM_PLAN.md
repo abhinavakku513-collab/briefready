@@ -249,8 +249,9 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    submitted. Words still shown in grey at that moment are not added.
 3. **The browser may stop by itself,** for example after a long silence. The button goes back to "Dictate"; it does not
    restart on its own.
-4. **The button appears wherever the browser has the API,** which can include browsers other than Chrome and Edge. The note
-   names only those two, as asked.
+4. **The button appears wherever the browser has the API,** which can include browsers other than desktop Chrome. The
+   note shown without it names only desktop Chrome, the one browser tested, and points phone users to their keyboard's
+   microphone button.
 5. **No DOM test library was added.** `web/src/testing/miniDom.js` is a small test-only DOM, so `VoiceInput.test.jsx` can
    click real buttons with a mocked `SpeechRecognition`.
 

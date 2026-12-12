@@ -55,7 +55,7 @@ Request: "Build a modern website quickly."
 | Why-this-label line | Cheap view | build |
 | Copy / download brief (.md) | Needed for "copy it" | build |
 | Offline mode (rule-based, no key) | New, demo fallback | build |
-| Voice input: "Dictate" fills the request box (browser speech service, Chrome and Edge) | Cheap view / New | build |
+| Voice input: "Dictate" fills the request box (browser speech service; tested in desktop Chrome only; hidden when the browser has no speech recognition) | Cheap view / New | build |
 | Rate limit, daily model cap, offline fallback when the model fails | Reliability | build |
 | Client confirmation sheet | Cut third | Round 3 |
 | Answer merge | Cut second | Round 3 |

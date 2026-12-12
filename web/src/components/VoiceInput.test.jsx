@@ -8,7 +8,7 @@ const document = installMiniDom();
 const { createRoot } = await import('react-dom/client');
 
 const HINT = 'Check the text before analysing: speech recognition can mishear words.';
-const UNSUPPORTED = 'Voice input works in Chrome and Edge.';
+const UNSUPPORTED = "Voice input works in desktop Chrome. On a phone, use your keyboard's microphone button.";
 
 let sessions;
 class MockRecognition {
