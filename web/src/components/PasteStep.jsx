@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { countWords } from '../../../lib/input.js';
 import { EXAMPLES } from '../examples.js';
+import VoiceInput from './VoiceInput.jsx';
 
 export const MAX_WORDS = 3000;
 export const LOADING_TEXT = 'Reading the request and checking every quote…';
@@ -88,6 +89,7 @@ export default function PasteStep({ text, onTextChange, onSubmit, loading }) {
             {fmt(words)} / {fmt(MAX_WORDS)} words
             {over && ' · over the limit. Paste the request only, without quoted replies.'}
           </p>
+          <VoiceInput text={text} onTextChange={onTextChange} loading={loading} overLimit={over} />
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">

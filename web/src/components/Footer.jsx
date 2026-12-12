@@ -17,6 +17,10 @@ export default function Footer() {
           </a>
           , not its consumer privacy policy.
         </p>
+        <p>
+          Voice input uses your browser's speech service, which may send audio to its provider. BriefReady itself never
+          receives or stores audio.
+        </p>
         <p>Labels can be wrong. Check Unclear and Unverified points before relying on them.</p>
       </div>
     </footer>

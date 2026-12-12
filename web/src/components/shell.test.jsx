@@ -50,6 +50,13 @@ describe('Footer', () => {
     expect(html).toMatch(/<a [^>]*href="https:\/\/www\.anthropic\.com\/legal\/commercial-terms"[^>]*target="_blank"/);
     expect(html).not.toContain('legal/privacy');
   });
+
+  it('says that voice input uses the browser speech service', () => {
+    expect(textOf(renderToStaticMarkup(<Footer />))).toContain(
+      "Voice input uses your browser's speech service, which may send audio to its provider. " +
+        'BriefReady itself never receives or stores audio.',
+    );
+  });
 });
 
 describe('Header', () => {
