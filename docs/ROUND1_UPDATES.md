@@ -10,23 +10,33 @@ Round 2 Project Document
 Date submitted: [fill in: Round 2 submission date]
 
 Status: the core workflow is built. A user can paste a request, read the split view, edit the brief, and copy the brief
-and questions. First results cover offline mode only. Survey, interview and time study results are reported in section 3
-as they come in.
+and questions. Survey, interview and time study results are reported in section 3 as they come in.
+
+Live link: https://briefready-one-sooty.vercel.app/
+
+Source code: https://github.com/abhinavakku513-collab/briefready
+
+The public build runs in offline mode: fixed rules label the request, with no AI model. The model path, which uses
+Claude, is built and unit-tested, but it has not been run against the real API. First results cover offline mode only.
 
 ## New section after the Summary: What changed since Round 1
 
 Round 1 was a plan. The core workflow and the three cheap views are now built.
 
-We added four things that were not in the plan:
+We added five things that were not in the plan:
 
-- **Offline mode.** Simple rules label the request when there is no API key or the model fails.
+- **Offline mode.** Simple rules label the request, with no AI model. The public build runs this way. The model path is
+  built and unit-tested, but it has not been run against the real API.
 - **Fixed questions.** Client questions come from our checklist and the client's quote. The model does not write them.
 - **Ways to take the brief out.** The user can copy it, download it or print it.
-- **Limits on use.** A rate limit and a daily model cap protect a public link.
+- **Limits on use.** A rate limit protects the public link. A daily cap is ready for when the model is turned on.
+- **Voice dictation (bonus).** The user can speak the request instead of typing it. Voice input uses the browser's
+  built-in speech recognition. In Chrome the audio goes to Google's speech service, not to our server.
 
 Three planned features moved to later rounds: answer merge, the scope drift check and the client confirmation sheet.
 
-The evaluation is behind plan. We have run 13 of 20 test requests, in offline mode only. The labels for those requests
+The evaluation is behind plan. The test set has 13 written requests, 0 real so far. The target is 20. We have run all 13,
+in offline mode only. The labels for those requests
 came with our AI-generated starter kit. Two people have not labelled them yet.
 
 ## Section 3: Evidence and its current status
@@ -35,8 +45,8 @@ came with our AI-generated starter kit. Two people have not labelled them yet.
 |---|---|---|---|
 | Freelancer survey | 15 to 20 responses | [fill in: n] | 18 Dec 2026 |
 | Short interviews | 3 to 5 people | [fill in: n] | 22 Dec 2026 |
-| Anonymised real requests | 5 to 10 requests | [fill in: n] (0 in the test set on 12 Dec 2026) | 22 Dec 2026 |
-| Full test set | 20 requests, two labellers | 13 written requests on 12 Dec 2026; now [fill in: n]. Labelled by two people: [fill in: n] | 29 Dec 2026 |
+| Anonymised real requests | 5 to 10 requests | 0 real so far (12 Dec 2026) | 22 Dec 2026 |
+| Full test set | 20 requests, two labellers | 13 written requests, 0 real so far (12 Dec 2026). No two-person labels recorded | 29 Dec 2026 |
 | Time-to-questions pilot | 5 to 8 freelancers | [fill in: n] | Build week 4 |
 
 **Did H4 hold?** Not measured yet. H4 says a freelancer would trust a brief more if they could see the client's exact
@@ -55,8 +65,10 @@ words beside each point. Survey question 10 tests it.
 | Readiness score | Checklist coverage, with the arithmetic shown | Cheap view | Built |
 | Vagueness ladder | Sharper follow-up questions for each vague word | Cheap view | Built |
 | Why-this-label line | One-sentence reason, marked as reasoning, not verified | Cheap view | Built |
-| Offline mode | Rule-based labelling with no model or key | New | Built |
-| Rate limit and daily cap | Limits use of a public link | New | Built |
+| Offline mode | Rule-based labelling with no AI model or key | New | Built. The public build uses this |
+| Model labelling | Claude labels the request; failed quotes are retried once | Core | Built and unit-tested. Not run against the real API |
+| Voice dictation | Fills the request box by voice, using the browser's speech recognition | New, bonus | Built |
+| Rate limit and daily cap | Limits use of a public link. The daily cap counts model calls only | New | Built |
 | Checklists by project type | Website and generic checklists work. App, design and video do not have their own | Round 3 | Partly built |
 | Client confirmation sheet | A page the client uses to confirm open points | Later | Not built |
 | Answer merge | The client's reply upgrades items that pass the verifier | Round 3 | Not built |
@@ -67,12 +79,13 @@ words beside each point. Survey question 10 tests it.
 | Area | Choice | Notes |
 |---|---|---|
 | Front end | React 19.3.1, Vite 8.4.2, Tailwind CSS 4.3.5 | Served as static files |
-| Language model | Claude through the Anthropic API. Model id: `claude-haiku-5-5` | Set on the server with `ANTHROPIC_MODEL`. Some other Claude models reject a forced tool call, so a switch may need a code change |
-| Structured output | One forced tool call with a strict JSON schema, then a zod 4.6.7 check on the server | Two layers, so a malformed answer is caught |
-| Offline mode | Our own rule-based labeller | Used when there is no key, the daily cap is reached or the model fails |
-| Server and hosting | Plain Node.js handlers. Run on Vercel or any Node host | The key stays on the server. No database, no accounts. Hosted at [fill in: public URL] |
+| Labelling in the public build | Our own rule-based labeller (offline mode) | No AI model. In the model path it also takes over when there is no key, the daily cap is reached or the model fails |
+| Language model | Claude through the Anthropic API. Model id: `claude-haiku-5-5` | Built and unit-tested, not run against the real API. Set on the server with `ANTHROPIC_MODEL`. Some other Claude models reject a forced tool call, so a switch may need a code change |
+| Structured output | One forced tool call with a strict JSON schema, then a zod 4.6.7 check on the server | Model path only. Two layers, so a malformed answer is caught |
+| Voice input | The browser's Web Speech API | No library and no server code |
+| Server and hosting | Plain Node.js handlers. Run on Vercel or any Node host | No database, no accounts. A model key, if set, stays on the server. Hosted at https://briefready-one-sooty.vercel.app/ |
 | Verifier | Custom JavaScript, 44 lines plus a 52-line text normaliser | Unit tests include known bad quotes |
-| Tests | Vitest 5.1.2 | 375 tests pass (12 December 2026) |
+| Tests | Vitest 5.1.2 | 404 tests pass in 26 files (12 December 2026) |
 | Cost and latency | Not measured for the model | Offline mode: mean 22 ms per request, N = 13 |
 
 ## Section 10: first results (add after the metrics table)
@@ -96,12 +109,12 @@ words beside each point. Survey question 10 tests it.
 
 How to read these numbers:
 
-- They come from the offline rules, not from Claude. We have no recorded model results yet.
+- They come from the offline rules, not from an AI model. The model path has not been run against the real API.
 - The rules were written and tested against several of the same requests. We expect lower agreement on new ones.
 - The labels came with our AI-generated starter kit. They are not the two-person human labels this section plans.
 - The offline rules copy quotes straight from the request, so a 0% rejection rate is expected. It says nothing about
   how often the model proposes a bad quote.
-- The test set has 5 very vague, 2 fairly detailed, 2 contradictory, 2 injected, and 2 non-English or messy requests.
+- The test set has 13 written requests, 0 real so far: 5 very vague, 2 fairly detailed, 2 contradictory, 2 injected, and 2 non-English or messy requests.
   It still needs 3 detailed, 3 contradictory and 1 injected request.
 
 The tool disagreed with the labels five times:
@@ -124,10 +137,10 @@ notice contradictions.
 
 | Planned for | Work | Status on 12 Dec 2026 |
 |---|---|---|
-| Pre-build | Survey, interviews, real requests | Open. [fill in: n for each] |
-| Pre-build | Test set labelling | Open. 13 of 20 requests written, not labelled by two people |
+| Pre-build | Survey, interviews, real requests | Open. Survey: [fill in: n]. Interviews: [fill in: n]. Real requests: 0 so far |
+| Pre-build | Test set labelling | Open. 13 written requests, 0 real so far. Not labelled by two people |
 | Build week 1 | Ledger schema; verifier with unit tests | Done |
-| Build week 1 | First five requests through the extraction prompt | Slipped. 13 requests ran in offline mode; no model run is recorded |
+| Build week 1 | First five requests through the extraction prompt | Slipped. 13 requests ran in offline mode. The model path has not been run against the real API |
 | Build week 2 | Structured output and retry logic | Done. Tested with a scripted model |
 | Build week 2 | Split view with highlights | Done |
 | Build week 3 | Editable brief, ranked questions, readiness score | Done |
@@ -149,8 +162,11 @@ The app was then built with Claude Code from those prompts. The Round 2 document
 
 The team reviewed and tested the code, and made the scope and design decisions.
 
-The product uses Claude through the Anthropic API, model id `claude-haiku-5-5`. It also has an offline mode that uses no
-model. The main libraries are React, Vite, Tailwind CSS, zod, Vitest and `@anthropic-ai/sdk`.
+The public build of the product uses no AI model. It labels requests with fixed rules. The model path is set up for
+Claude through the Anthropic API, model id `claude-haiku-5-5`. It is built and unit-tested, but it has not been run
+against the real API.
+
+The main libraries are React, Vite, Tailwind CSS, zod, Vitest and `@anthropic-ai/sdk`.
 
 ## Other sentences that are now out of date
 
@@ -160,15 +176,15 @@ model. The main libraries are React, Vite, Tailwind CSS, zod, Vitest and `@anthr
 | Section 1, last paragraph | The survey and interviews are reported in section 3 with their real sample sizes. The alternatives table still marks tools we have not tested. |
 | Section 5, "BriefReady (planned)" | BriefReady |
 | Section 7, last paragraph ("Later, the user can paste the client's reply") | Pasting the client's reply is planned for Round 3. |
-| Section 9, "We will not say nothing is stored until..." | BriefReady stores no requests, and its logs hold no request text. In model mode Anthropic receives the text under its Commercial Terms. [fill in: retention terms once read] |
+| Section 9, "We will not say nothing is stored until..." | BriefReady stores no requests, and its logs hold no request text. The public build uses no AI model, so the text goes only to our server. In model mode Anthropic would receive the text under its Commercial Terms. Voice input uses the browser's built-in speech recognition. In Chrome the audio goes to Google's speech service, not to our server. [fill in: retention terms once read] |
 | Section 9, "A fixed notice appears on screen and on every export" | A fixed notice appears on screen, in the copied brief, in the download and on the printed page. It is not in the copied questions, because those are addressed to the client. |
 | Section 9, "Screen reader output has been tested in at least one reader" | [fill in: which reader and date. Delete the sentence if no test was done] |
 | Section 13, open items | [fill in: current status of each item] |
 
 ## Screenshot walkthrough
 
-Start the app with `npm run build`, then `npm start`. Open http://localhost:8787. The expected results below are for
-offline mode. Model mode may label some items differently.
+Open https://briefready-one-sooty.vercel.app/, or start the app with `npm run build`, then `npm start`, and open
+http://localhost:8787. The expected results below are for offline mode, which the live link uses.
 
 1. **Landing page with example buttons.** Open the page and do not type anything. Capture the header, the notice and
    Step 1 with "Vague website", "Detailed website" and "Injection test" visible.
@@ -183,6 +199,5 @@ offline mode. Model mode may label some items differently.
    "Two rounds of changes". Capture both rows.
 5. **Copied brief.** Without reloading, click "Copy brief" and wait for "Copied ✓". Paste into Notepad. Capture the
    notice at the top and the two lines ending in "(added by you)". Take two captures if they do not fit in one.
-6. **Phone.** Use the hosted link once it exists. Before that, connect the phone to the same Wi-Fi and open
-   `http://<computer's IP address>:8787`. Run "Vague website" and capture the original request stacked above the
+6. **Phone.** Open the live link on a phone. Run "Vague website" and capture the original request stacked above the
    readiness score and checklist.
