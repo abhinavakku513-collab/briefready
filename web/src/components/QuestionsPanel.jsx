@@ -87,7 +87,7 @@ export default function QuestionsPanel({ draft, onEdit }) {
         </div>
       </div>
 
-      <p className="mt-1 text-sm text-slate-700 print:hidden">
+      <p className="mt-1 text-sm text-slate-800 print:hidden">
         {questions.length === 0
           ? 'No open questions: every checklist item is confirmed.'
           : `${included.length} of ${questions.length} questions ticked. Ticked questions go into the brief and the copied message.`}

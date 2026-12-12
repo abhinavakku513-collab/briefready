@@ -182,3 +182,21 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
 14. **Open checklist rows in the copied and downloaded brief read "To be confirmed"**, like the screen (DESIGN §5
     updated): missing, unclear (`client wrote "..."`) and unverified (`check manually`). "Confirmed requirements"
     reads `- To be confirmed` when no confirmed row is left; points the user added are listed after that line.
+
+## P7: security, accessibility, trust copy
+
+1. **Warnings moved from Step 1 to Step 2.** The page now scrolls to the results, so a warning under the textarea
+   (not English, injected instructions, offline fallback) would be off screen. They are also read out by the live region.
+2. **Examples sit above the textarea and the textarea has 6 rows** (was 12, still resizable), so the examples and
+   "Analyse request" are both visible on a 1366×768 laptop.
+3. **The Offline badge stays in the header; the banner is added below the notice.** Notice and banner are inside
+   `<header>`, so all visible content belongs to a landmark.
+4. **Double submit** is blocked by a ref as well as the disabled button, because two submits can arrive before React
+   re-renders. A second submit is ignored; it no longer aborts the first.
+5. **The error panel takes focus**, like the results heading, because a disabled submit button loses focus.
+6. **The footer links to Anthropic's Commercial Terms, not its privacy policy** (the P7 prompt asked for the latter).
+   The privacy policy says it does not apply to content processed for customers of Anthropic's business offerings,
+   while the Commercial Terms govern API use. The footer states no retention period. The link opens in a new tab,
+   because leaving the page would lose the brief: BriefReady stores nothing.
+7. **Footer, offline banner and header badge are not printed.** The printed page goes to the client.
+8. **Only files under `assets/` are cached for a year** by `server/server.js`. `favicon.svg` has no hash in its name.

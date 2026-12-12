@@ -13,7 +13,7 @@ export default function Readiness({ readiness }) {
         <div className="h-full rounded-full bg-slate-800" style={{ width: `${percent}%` }} />
       </div>
       <p className="mt-3 text-slate-800">{readiness?.arithmetic}</p>
-      <p className="mt-1 text-sm text-slate-600">Measures checklist coverage, not the quality of the request.</p>
+      <p className="mt-1 text-sm text-slate-800">Measures checklist coverage, not the quality of the request.</p>
     </section>
   );
 }

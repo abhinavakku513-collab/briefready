@@ -80,7 +80,7 @@ function Row({ row, onEdit, onRemove }) {
 }
 
 function ReadOnlyList({ lines }) {
-  if (lines.length === 0) return <p className="mt-2 text-slate-700">None</p>;
+  if (lines.length === 0) return <p className="mt-2 text-slate-800">None</p>;
   return (
     <ul className="mt-2 list-disc space-y-1 pl-5 text-slate-900">
       {lines.map(({ id, text }) => (
@@ -135,7 +135,7 @@ export default function BriefEditor({ requestText, items, rows, onEdit, getMarkd
       </Block>
 
       <Block id="brief-confirmed-heading" title="Confirmed requirements">
-        <p className="mt-1 text-sm text-slate-700 print:hidden">
+        <p className="mt-1 text-sm text-slate-800 print:hidden">
           Anything you change or add is marked "added by you". Empty rows are left out of the copied brief.
         </p>
         {!anyConfirmed && <p className="mt-2 text-slate-900">{TO_BE_CONFIRMED}</p>}

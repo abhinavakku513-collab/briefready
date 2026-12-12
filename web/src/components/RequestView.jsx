@@ -12,7 +12,7 @@ function describe(seg) {
 
 function Legend() {
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-700" aria-label="Highlight legend">
+    <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-slate-800" aria-label="Highlight legend">
       <li>
         <span className={MARK_CLASS.confirmed}>✓ Confirmed</span> solid underline
       </li>
@@ -69,7 +69,7 @@ export default function RequestView({ segments, flashItemId }) {
               tabIndex={first ? -1 : undefined}
               title={description}
               aria-label={`"${seg.text}", ${description}`}
-              className={`${classes.join(' ')} focus:outline-none`}
+              className={classes.join(' ')}
             >
               {seg.text}
             </mark>

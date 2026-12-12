@@ -3,6 +3,7 @@ import { countWords } from '../../../lib/input.js';
 import { EXAMPLES } from '../examples.js';
 
 export const MAX_WORDS = 3000;
+export const LOADING_TEXT = 'Reading the request and checking every quote…';
 const fmt = (n) => n.toLocaleString('en-US');
 
 function Spinner() {
@@ -15,9 +16,9 @@ function Spinner() {
 }
 
 /**
- * @param {{text: string, onTextChange: (t: string) => void, onSubmit: () => void, loading: boolean, warnings?: string[]}} props
+ * @param {{text: string, onTextChange: (t: string) => void, onSubmit: () => void, loading: boolean}} props
  */
-export default function PasteStep({ text, onTextChange, onSubmit, loading, warnings = [] }) {
+export default function PasteStep({ text, onTextChange, onSubmit, loading }) {
   const textareaRef = useRef(null);
   const words = countWords(text);
   const over = words > MAX_WORDS;
@@ -42,8 +43,29 @@ export default function PasteStep({ text, onTextChange, onSubmit, loading, warni
       <h2 id="paste-heading" className="text-lg font-semibold text-slate-900">
         Step 1 · Paste the client request
       </h2>
+      <p className="mt-1 text-slate-800">
+        <span className="font-medium">How it works:</span> 1 Paste the request → 2 Review what is confirmed, unclear or
+        missing → 3 Edit the brief → 4 Copy the brief and the questions.
+      </p>
 
       <form onSubmit={submit} className="mt-4 space-y-3">
+        <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby="examples-label">
+          <span id="examples-label" className="text-sm font-medium text-slate-800">
+            Try an example:
+          </span>
+          {EXAMPLES.map((ex) => (
+            <button
+              key={ex.id}
+              type="button"
+              onClick={() => pickExample(ex)}
+              disabled={loading}
+              className="rounded-full border border-slate-300 bg-white px-3 py-1 text-sm text-slate-800 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {ex.label}
+            </button>
+          ))}
+        </div>
+
         <div>
           <label htmlFor="request-text" className="block font-medium text-slate-900">
             Client request
@@ -51,7 +73,7 @@ export default function PasteStep({ text, onTextChange, onSubmit, loading, warni
           <textarea
             id="request-text"
             ref={textareaRef}
-            rows={12}
+            rows={6}
             value={text}
             onChange={(e) => onTextChange(e.target.value)}
             onKeyDown={onKeyDown}
@@ -68,55 +90,24 @@ export default function PasteStep({ text, onTextChange, onSubmit, loading, warni
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-labelledby="examples-label">
-          <span id="examples-label" className="text-sm font-medium text-slate-700">
-            Try an example:
-          </span>
-          {EXAMPLES.map((ex) => (
-            <button
-              key={ex.id}
-              type="button"
-              onClick={() => pickExample(ex)}
-              disabled={loading}
-              className="rounded-full border border-slate-300 bg-white px-3 py-1 text-sm text-slate-800 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {ex.label}
-            </button>
-          ))}
-        </div>
-
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <p id="privacy-hint" className="text-sm text-slate-700">
+          <p id="privacy-hint" className="text-sm text-slate-800">
             <span aria-hidden="true">🔒 </span>
-            Remove names, emails, phone and account numbers before pasting. Nothing is stored after the session.
+            Remove names, emails, phone and account numbers before pasting. BriefReady stores nothing after the session.
           </p>
           <div className="flex items-center gap-3">
             <span className="hidden text-sm text-slate-600 sm:inline">Ctrl/⌘ + Enter</span>
             <button
               type="submit"
               disabled={!canSubmit}
-              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-400"
+              className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-500"
             >
               {loading && <Spinner />}
-              {loading ? 'Reading the request…' : 'Analyse request'}
+              {loading ? LOADING_TEXT : 'Analyse request'}
             </button>
           </div>
         </div>
       </form>
-
-      {warnings.length > 0 && (
-        <ul className="mt-4 space-y-1 rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
-          {warnings.map((w) => (
-            <li key={w} className="flex gap-2">
-              <span aria-hidden="true">⚠</span>
-              <span>
-                <span className="sr-only">Warning: </span>
-                {w}
-              </span>
-            </li>
-          ))}
-        </ul>
-      )}
     </section>
   );
 }

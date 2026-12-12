@@ -41,7 +41,7 @@ export default function ItemList({ items, locatableIds, onShow }) {
       </div>
 
       {shown.length === 0 ? (
-        <p className="mt-4 text-sm text-slate-700">No items with this status.</p>
+        <p className="mt-4 text-sm text-slate-800">No items with this status.</p>
       ) : (
         <ul className="mt-4 space-y-3">
           {shown.map((it) => (

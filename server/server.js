@@ -66,8 +66,10 @@ function serveFile(req, res, file) {
   res.statusCode = 200;
   res.setHeader('Content-Type', TYPES[ext] ?? 'application/octet-stream');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  // Vite puts content hashes in asset names, so those can be cached; index.html must not be.
-  res.setHeader('Cache-Control', ext === '.html' ? 'no-cache' : 'public, max-age=31536000, immutable');
+  // Vite puts content hashes in the names under assets/, so those can be cached. index.html and the files
+  // copied from web/public/ keep their names, so they must not be.
+  const hashed = path.basename(path.dirname(file)) === 'assets';
+  res.setHeader('Cache-Control', hashed ? 'public, max-age=31536000, immutable' : 'no-cache');
   if (req.method === 'HEAD') return res.end();
   fs.createReadStream(file)
     .on('error', () => {

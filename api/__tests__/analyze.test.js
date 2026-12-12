@@ -1,5 +1,8 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
+import fs from 'node:fs';
 import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
 import { createServer } from '../../server/server.js';
 import { createAnalyzeHandler, MODEL_FAILED_NOTE, DAILY_CAP_NOTE } from '../analyze.js';
 import { createRateLimiter } from '../../lib/rateLimit.js';
@@ -155,6 +158,27 @@ describe('static files from web/dist', () => {
       expect(await res.text()).toMatch(/<html/i);
     } else {
       expect(res.status).toBe(404);
+    }
+  });
+});
+
+describe('static file caching', () => {
+  it('caches hashed assets for a year, but not files with fixed names (index.html, favicon.svg)', async () => {
+    const distDir = fs.mkdtempSync(path.join(os.tmpdir(), 'briefready-dist-'));
+    fs.mkdirSync(path.join(distDir, 'assets'));
+    fs.writeFileSync(path.join(distDir, 'index.html'), '<html></html>');
+    fs.writeFileSync(path.join(distDir, 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    fs.writeFileSync(path.join(distDir, 'assets', 'index-abc123.js'), '');
+    const srv = await start({ distDir });
+    try {
+      const cacheOf = async (p) => (await fetch(srv.url + p)).headers.get('cache-control');
+      expect(await cacheOf('/assets/index-abc123.js')).toMatch(/immutable/);
+      expect(await cacheOf('/')).toBe('no-cache');
+      expect(await cacheOf('/favicon.svg')).toBe('no-cache');
+      expect((await fetch(`${srv.url}/favicon.svg`)).headers.get('content-type')).toBe('image/svg+xml');
+    } finally {
+      await srv.close();
+      fs.rmSync(distDir, { recursive: true, force: true });
     }
   });
 });

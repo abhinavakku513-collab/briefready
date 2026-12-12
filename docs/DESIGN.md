@@ -41,8 +41,10 @@ overlap, the earlier/longer span wins and later ones are clipped). Render as `<m
 children (no innerHTML). Each mark has `title` and `aria-label` with its status and label.
 
 ## 4. States
-Empty (examples visible) · validating (word counter red past limit, button disabled) · loading (spinner +
-"Reading the request…", button disabled) · error (message + retry, offer offline mode) · results.
+Empty ("How it works" line and examples above the textarea) · validating (word counter red past limit, button
+disabled) · loading (spinner + "Reading the request and checking every quote…", button disabled) · error (message +
+"Try again"; mentions offline mode when the server is in model mode) · results (scrolled to and focused; server
+warnings shown under the Step 2 heading).
 
 ## 5. Copy format (plain text / Markdown)
 ```

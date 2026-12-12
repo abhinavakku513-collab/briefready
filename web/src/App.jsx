@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Header from './components/Header.jsx';
 import Notice from './components/Notice.jsx';
-import PasteStep from './components/PasteStep.jsx';
+import PasteStep, { LOADING_TEXT } from './components/PasteStep.jsx';
+import Warnings from './components/Warnings.jsx';
+import ErrorPanel from './components/ErrorPanel.jsx';
 import RequestView from './components/RequestView.jsx';
 import Readiness from './components/Readiness.jsx';
 import ItemList from './components/ItemList.jsx';
 import BriefEditor from './components/BriefEditor.jsx';
 import QuestionsPanel from './components/QuestionsPanel.jsx';
-import { analyzeRequest } from './api.js';
+import Footer from './components/Footer.jsx';
+import { analyzeRequest, fetchHealth } from './api.js';
 import { createDraft, toEdits } from './lib/briefEdits.js';
 import { buildSegments } from './lib/segments.js';
 import { buildMarks, countByStatus, displayItems } from './lib/items.js';
@@ -18,9 +21,10 @@ import { getChecklist } from '../../lib/checklists.js';
 
 const FLASH_MS = 1600;
 
-function announce(counts) {
+function announce(counts, warnings) {
   const base = `Analysis ready: ${counts.confirmed} confirmed, ${counts.unclear} unclear, ${counts.missing} missing`;
-  return counts.unverified ? `${base}, ${counts.unverified} unverified` : base;
+  const summary = counts.unverified ? `${base}, ${counts.unverified} unverified` : base;
+  return [summary, ...warnings.map((w) => `Warning: ${w}`)].join('. ');
 }
 
 /** Everything the results screen shows, derived once from the API response. */
@@ -45,30 +49,18 @@ function LoadingPanel() {
         aria-hidden="true"
         className="inline-block size-5 animate-spin rounded-full border-2 border-slate-300 border-t-slate-900 motion-reduce:animate-none"
       />
-      <p className="text-slate-800">Reading the request…</p>
-    </section>
-  );
-}
-
-function ErrorPanel({ message, onRetry }) {
-  return (
-    <section role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-5 text-rose-900">
-      <h2 className="flex gap-2 font-semibold">
-        <span aria-hidden="true">⚠</span> The request could not be analysed
-      </h2>
-      <p className="mt-1">{message}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="mt-3 rounded-lg bg-rose-800 px-4 py-2 font-semibold text-white hover:bg-rose-900"
-      >
-        Retry
-      </button>
+      <p className="text-slate-800">{LOADING_TEXT}</p>
     </section>
   );
 }
 
 const prefersReducedMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+const scrollBehavior = () => (prefersReducedMotion() ? 'auto' : 'smooth');
+
+function focusAndScrollTo(heading) {
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+}
 
 export default function App() {
   const [text, setText] = useState('');
@@ -78,10 +70,13 @@ export default function App() {
   const [error, setError] = useState('');
   const [flashItemId, setFlashItemId] = useState(null);
   const [liveMessage, setLiveMessage] = useState('');
+  const [health, setHealth] = useState(null); // null until /api/health answers
 
   const lastSubmitted = useRef('');
-  const abortRef = useRef(null);
+  const abortRef = useRef(null); // set while a request is running
   const flashTimer = useRef(null);
+  const reviewHeading = useRef(null);
+  const errorHeading = useRef(null);
 
   const view = useResultView(result);
 
@@ -93,14 +88,30 @@ export default function App() {
     [],
   );
 
+  useEffect(() => {
+    const ac = new AbortController();
+    fetchHealth({ signal: ac.signal }).then((h) => {
+      if (!ac.signal.aborted) setHealth(h);
+    });
+    return () => ac.abort();
+  }, []);
+
+  // Every analysis goes through 'loading', so this runs once per outcome. The submit button loses focus when it
+  // is disabled, so without this keyboard users would start again from the top of the page.
+  useEffect(() => {
+    if (status === 'results') focusAndScrollTo(reviewHeading.current);
+    if (status === 'error') focusAndScrollTo(errorHeading.current);
+  }, [status]);
+
   const run = useCallback(async (input) => {
-    abortRef.current?.abort();
+    // The disabled button stops most double submits; this also stops two that arrive before React re-renders.
+    if (abortRef.current) return;
     const ac = new AbortController();
     abortRef.current = ac;
     lastSubmitted.current = input;
     setStatus('loading');
     setError('');
-    setLiveMessage('Reading the request…');
+    setLiveMessage(LOADING_TEXT);
     try {
       const body = await analyzeRequest(input, { signal: ac.signal });
       if (ac.signal.aborted) return;
@@ -110,7 +121,7 @@ export default function App() {
       // code as the server), so a quote the browser rejected can never appear as 'You wrote "..."'.
       setDraft(createDraft(items, buildQuestions(items, getChecklist(body.projectType))));
       setStatus('results');
-      setLiveMessage(announce(countByStatus(items)));
+      setLiveMessage(announce(countByStatus(items), body.warnings ?? []));
     } catch (err) {
       if (err?.name === 'AbortError' || ac.signal.aborted) return;
       setResult(null);
@@ -118,13 +129,15 @@ export default function App() {
       setError(err?.message || 'Could not analyse the request. Please try again.');
       setStatus('error');
       setLiveMessage('');
+    } finally {
+      abortRef.current = null;
     }
   }, []);
 
   const showInRequest = useCallback((itemId) => {
     const el = document.getElementById(`span-${itemId}`);
     if (!el) return;
-    el.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', block: 'center' });
+    el.scrollIntoView({ behavior: scrollBehavior(), block: 'center' });
     el.focus({ preventScroll: true });
     setFlashItemId(itemId);
     clearTimeout(flashTimer.current);
@@ -137,13 +150,14 @@ export default function App() {
   // Back to Step 1. The text and the current results stay until the next analysis.
   function newRequest() {
     document.getElementById('request-text')?.focus({ preventScroll: true });
-    window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    window.scrollTo({ top: 0, behavior: scrollBehavior() });
   }
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      <Header />
-      <Notice />
+      <Header health={health}>
+        <Notice />
+      </Header>
 
       <main className="mx-auto max-w-7xl space-y-6 px-4 py-6">
         <div className={status === 'results' ? 'print:hidden' : undefined}>
@@ -152,19 +166,21 @@ export default function App() {
             onTextChange={setText}
             onSubmit={() => run(text)}
             loading={status === 'loading'}
-            warnings={status === 'results' ? (result?.warnings ?? []) : []}
           />
         </div>
 
         {status === 'loading' && <LoadingPanel />}
-        {status === 'error' && <ErrorPanel message={error} onRetry={() => run(lastSubmitted.current)} />}
+        {status === 'error' && (
+          <ErrorPanel message={error} health={health} onRetry={() => run(lastSubmitted.current)} headingRef={errorHeading} />
+        )}
 
         {status === 'results' && view && draft && (
           <>
             <section aria-labelledby="review-heading" className="space-y-4 print:hidden">
-              <h2 id="review-heading" className="text-lg font-semibold text-slate-900">
+              <h2 id="review-heading" ref={reviewHeading} tabIndex={-1} className="scroll-mt-4 text-lg font-semibold text-slate-900">
                 Step 2 · Review
               </h2>
+              <Warnings warnings={result.warnings ?? []} />
               <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
                 <RequestView segments={view.segments} flashItemId={flashItemId} />
                 <div className="space-y-6">
@@ -199,6 +215,8 @@ export default function App() {
           </>
         )}
       </main>
+
+      <Footer />
 
       <div aria-live="polite" role="status" className="sr-only">
         {liveMessage}
