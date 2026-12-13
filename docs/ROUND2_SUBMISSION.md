@@ -34,7 +34,7 @@ For development, run `npm run dev` and open http://localhost:5173.
 
 ## 3. Updated project PDF
 
-Updated PDF: [fill in: link or file name]
+Updated PDF: hackmeduo Round 2.pdf (link in the submission form)
 
 The replacement text for each changed section, and the screenshot list, are in
 [ROUND1_UPDATES.md](ROUND1_UPDATES.md).
@@ -88,7 +88,7 @@ determined attacker.
 **Not yet done**
 - Any run of the model path against the real API, including an evaluation. All results so far are from offline mode.
 - The full 20-request test set. It has 13 written requests and 2 real requests.
-- Labels made by two people. One person set the current labels (see "First results" in section 5).
+- Labels made by two people (see "First results" in section 5).
 - Survey, interviews and time study results.
 - Answer merge, scope drift check and client confirmation sheet.
 
@@ -147,7 +147,7 @@ Browser: check quotes again, then show the split view, brief and questions
 - All controls are standard buttons, checkboxes, menus and text fields, with a visible focus outline. Results are announced to
   screen readers.
 - We calculated the contrast of 17 text and background colour pairs. The lowest is 4.77:1, for the placeholder text.
-- Screen reader test: [fill in: which reader, date, result, or "not done"]
+- Screen reader test: Not done.
 
 **Hosting**
 - The public build runs on Vercel, in offline mode. Any Node host also works with `npm run build` and `npm start`.
@@ -176,8 +176,9 @@ How to read them:
 - They describe the rules, not the model.
 - The offline rules were tuned on the 13 starter requests but not on the 2 real ones. Two real requests are too few to
   show how the tool does on real client messages.
-- The expected labels were set by one person (KA Abhinav), starting from a draft suggested with AI help, not
-  independently.
+- The expected labels for the two real requests were set by one person (KA Abhinav), starting from a draft suggested
+  with AI help. The labels for the 13 starter requests came with the starter kit and have not been independently
+  reviewed.
 - The real rows exposed a project-type detection problem. T22 asks for CRM hosting, but it mentions the client's current
   website, so the tool used the website checklist. That checklist has no Scope or Inputs item, so both count as
   disagreements. Fixing this is part of Round 3 improvement 2 (section 7).
@@ -198,9 +199,9 @@ The full report is [LATEST_RESULTS_fake.md](../evals/LATEST_RESULTS_fake.md).
 | One retry when a quote fails | One retry, 20 seconds per call, and no extra retries by the SDK | Two slow calls still finish inside the 60-second host limit |
 | The verifier checks quotes on the server | The browser and the copied brief check them again | A mismatch can never appear as the client's words |
 | The notice appears on every export | On screen, in the copied brief, the download and the printed page. Not in the copied questions | The questions are addressed to the client |
-| Name the provider's retention policy | The footer names Anthropic and links its Commercial Terms. It states no retention period | [fill in: retention terms once read, or "not read yet"] |
+| Name the provider's retention policy | The footer names Anthropic and links its Commercial Terms. It states no retention period | Not read yet. The footer links Anthropic's Commercial Terms. |
 | Measure on 20 requests in build week 3 | 13 written requests and 2 real requests. Offline mode only | The other 5 are not written or collected yet |
-| Two people label every request | One person (KA Abhinav) set the labels, starting from a draft suggested with AI help, not independently | [fill in: plan and date for the two-person labelling] |
+| Two people label every request | The expected labels for the two real requests were set by one person (KA Abhinav), starting from a draft suggested with AI help. The labels for the 13 starter requests came with the starter kit and have not been independently reviewed. | Not done. |
 | Answer merge in build week 4 | Moved to Round 3 | It was second on our Round 1 cut list. The core flow came first |
 
 Smaller decisions are recorded in [CHANGES_FROM_PLAN.md](CHANGES_FROM_PLAN.md).
@@ -209,11 +210,11 @@ Smaller decisions are recorded in [CHANGES_FROM_PLAN.md](CHANGES_FROM_PLAN.md).
 
 | Item | Collected so far |
 |---|---|
-| Survey (target 15 to 20) | [fill in: n responses] |
-| Interviews (target 3 to 5) | [fill in: n interviews] |
+| Survey (target 15 to 20) | Not done. |
+| Interviews (target 3 to 5) | Not done. |
 | Test set (target 20) | 13 written requests and 2 real requests |
 | Two-person labelling | Not recorded. No agreement between labellers has been measured |
-| Time study (target 5 to 8 freelancers) | [fill in: n people, or "not started"] |
+| Time study (target 5 to 8 freelancers) | Not started. |
 | Model evaluation | Not run. The model path has not been run against the real API |
 
 ## 7. Three major improvements for Round 3
@@ -250,17 +251,20 @@ Smaller decisions are recorded in [CHANGES_FROM_PLAN.md](CHANGES_FROM_PLAN.md).
 
 **Contributions**
 
-We built BriefReady together as a team of two and shared the work equally. We followed the roles from our Round 1 plan:
+We built BriefReady together as a team of two and shared the work equally. We followed the roles from our Round 1
+plan.
 
-- **KA Abhinav:** product, research and frontend (survey, test set, split view, highlights, editor and the documents).
-- **Shreya Chandel:** backend, model and evaluation (schema, extraction prompt, verifier, retry logic, model integration
-  and metric runs).
-- **Both of us:** accessibility, test runs, label review and the demo.
+KA Abhinav: product, research and front end (test set, split view, highlights, editor and the documents).  
+Shreya Chandel: back end, model and evaluation (schema, extraction prompt, verifier, retry logic, model integration and metric runs).  
+Both of us: testing and checking the final product.
 
-We used an AI assistant (Claude Code) to write most of the code from a starter kit and a series of prompts, and to help
-draft documents. The starter kit included the quote verifier, the checklists, the 13 test requests and the main build
-prompts. We reviewed and tested the results together. All commits are under KA Abhinav's name because the work was run
-from his machine. The main build prompts (P0 to P10) are in [docs/build-process](build-process/README.md).
+The application was built with an AI assistant (Claude Code) from a starter kit and a series of prompts. The starter
+kit, which included the quote verifier, the checklists, the 13 starter test requests and the main build prompts, was
+generated with Claude. KA Abhinav ran the prompts one at a time, reviewed and tested each result, set up the
+repository and the live deployment on Vercel, and made all commits from his machine, so the history shows one author.
+The main build prompts (P0 to P10) are in docs/build-process. The later prompts, for voice input, icons, wording fixes
+and the real test requests, are not saved there. The expected labels for the two real requests were set by one person,
+starting from a draft suggested with AI help.
 
 **Use of AI**
 - The Round 1 document was drafted with an AI assistant.
@@ -270,7 +274,8 @@ from his machine. The main build prompts (P0 to P10) are in [docs/build-process]
 - The app was built with Claude Code from those prompts. They are in
   [CLAUDE_CODE_PROMPTS.md](build-process/CLAUDE_CODE_PROMPTS.md).
 - This document was also drafted with Claude Code.
-- The team reviewed and tested the code, and made the scope and design decisions.
+- KA Abhinav ran the build prompts and reviewed and tested each step. We both checked the final product. The team made
+  the scope and design decisions.
 
 **Libraries:** React, Vite, Tailwind CSS, zod, Vitest and `@anthropic-ai/sdk`. `concurrently` runs the two development
 servers.

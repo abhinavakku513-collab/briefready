@@ -267,8 +267,9 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
 
 1. **Two real requests added (T21, T22).** The test set now has 13 written requests and 2 real requests. Offline results on
    13 December 2026: real rows 13/16, starter rows 58/63, all 15 rows 71/79.
-2. **Who set the labels.** The expected labels were set by one person (KA Abhinav), starting from a draft suggested with AI
-   help, not independently. The plan was two labellers.
+2. **Who set the labels.** The expected labels for the two real requests were set by one person (KA Abhinav), starting
+   from a draft suggested with AI help. The labels for the 13 starter requests came with the starter kit and have not been
+   independently reviewed. The plan was two labellers.
 3. **The offline rules were tuned on the 13 starter requests but not on the 2 real ones.** No labelling rule was changed
    after the real rows were added.
 4. **New `expected_checklist` column** in `evals/testset.csv`: `website`, `generic`, or blank for "use the detected type". The

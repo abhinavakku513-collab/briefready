@@ -162,8 +162,9 @@ export function renderMarkdown(report) {
     'Grounding and invented quotes check the pipeline, not the extractor: a quote that fails the verifier is shown as "unverified" '
       + 'instead. The first-pass rejection rate shows how often the extractor proposed a bad quote.',
     'Grounding means a quote is in the request. It does not mean the label is right; label agreement measures that.',
-    'Agreement counts only the items that have an expected label. One person set those labels, starting from a draft suggested '
-      + 'with AI help, so they are not independent. No second-labeller check is recorded.',
+    'Agreement counts only the items that have an expected label. The expected labels for the two real requests were set by '
+      + 'one person (KA Abhinav), starting from a draft suggested with AI help. The labels for the 13 starter requests came with '
+      + 'the starter kit and have not been independently reviewed. No second-labeller check is recorded.',
     'Vague-term figures skip requests with no hand-listed terms, so false alarms on those requests are not counted.',
     s.failed.length ? 'Failed requests are left out of every metric except "Requests scored" and tokens.' : null,
   ].filter(Boolean);

@@ -58,8 +58,9 @@ These are offline-mode results from 13 December 2026. The test set has 13 writte
 | 13 written starter requests | 58/63 (92.1%) |
 | All 15 | 71/79 (89.9%) |
 
-- The expected labels were set by one person (KA Abhinav), starting from a draft suggested with AI help, not
-  independently.
+- The expected labels for the two real requests were set by one person (KA Abhinav), starting from a draft suggested
+  with AI help. The labels for the 13 starter requests came with the starter kit and have not been independently
+  reviewed.
 - The offline rules were tuned on the 13 starter requests but not on the 2 real ones.
 - The real rows exposed a project-type detection problem. One real request (T22) asks for CRM hosting, but the tool used
   the website checklist. It also marked the deliverable Confirmed from the quote "website": right status, wrong job.
@@ -101,5 +102,6 @@ docs/       project documents; docs/build-process/ holds the Claude Code prompts
 
 The team designed BriefReady in Round 1. The core checking logic and the first docs came from an AI-assisted starter kit
 made with Claude. The app was then built phase by phase with Claude Code, from the prompts in
-[docs/build-process/](docs/build-process/README.md). The team made the scope decisions, reviewed the code, and ran the
-tests and manual checks. The full disclosure is in section 8 of [docs/ROUND2_SUBMISSION.md](docs/ROUND2_SUBMISSION.md).
+[docs/build-process/](docs/build-process/README.md). The team made the scope decisions. KA Abhinav ran the build
+prompts and reviewed and tested each step. We both checked the final product. The full disclosure is in section 8 of
+[docs/ROUND2_SUBMISSION.md](docs/ROUND2_SUBMISSION.md).

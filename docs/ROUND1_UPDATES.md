@@ -1,16 +1,15 @@
 # Replacement text for the Round 1 PDF
 
 Each heading names the place in the PDF. Replace what is there with the text below it.
-Fill in every [fill in: ...] before exporting.
 
 ## Page 1: title and status line
 
 Round 2 Project Document
 
-Date submitted: [fill in: Round 2 submission date]
+Submitted before the 14 December 2026 deadline
 
 Status: the core workflow is built. A user can paste a request, read the split view, edit the brief, and copy the brief
-and questions. Survey, interview and time study results are reported in section 3 as they come in.
+and questions. The survey, interviews and time study were not done in Round 2.
 
 Live link: https://briefready-one-sooty.vercel.app/
 
@@ -38,22 +37,23 @@ We added five things that were not in the plan:
 Three planned features moved to later rounds: answer merge, the scope drift check and the client confirmation sheet.
 
 The evaluation is behind plan. The test set has 13 written requests and 2 real requests. The target is 20. We have run
-all 15, in offline mode only. The expected labels were set by one person (KA Abhinav), starting from a draft suggested
-with AI help, not independently. Two people have not labelled them yet.
+all 15, in offline mode only. The expected labels for the two real requests were set by one person (KA Abhinav),
+starting from a draft suggested with AI help. The labels for the 13 starter requests came with the starter kit and have
+not been independently reviewed. Two people have not labelled them yet.
 
 ## Section 3: Evidence and its current status
 
 | Method | Target | Collected so far | Due |
 |---|---|---|---|
-| Freelancer survey | 15 to 20 responses | [fill in: n] | 18 Dec 2026 |
-| Short interviews | 3 to 5 people | [fill in: n] | 22 Dec 2026 |
+| Freelancer survey | 15 to 20 responses | Not done. | 18 Dec 2026 |
+| Short interviews | 3 to 5 people | Not done. | 22 Dec 2026 |
 | Anonymised real requests | 5 to 10 requests | 2 real requests (13 Dec 2026) | 22 Dec 2026 |
 | Full test set | 20 requests, two labellers | 13 written requests and 2 real requests (13 Dec 2026). No two-person labels recorded | 29 Dec 2026 |
-| Time-to-questions pilot | 5 to 8 freelancers | [fill in: n] | Build week 4 |
+| Time-to-questions pilot | 5 to 8 freelancers | Not started. | Build week 4 |
 
 **Did H4 hold?** Not measured yet. H4 says a freelancer would trust a brief more if they could see the client's exact
 words beside each point. Survey question 10 tests it.
-[fill in: once the survey closes, the n and the spread of answers to question 10]
+Survey: Not done.
 
 ## Section 6.4: Features
 
@@ -88,7 +88,7 @@ words beside each point. Survey question 10 tests it.
 | Server and hosting | Plain Node.js handlers. Run on Vercel or any Node host | No database, no accounts. A model key, if set, stays on the server. Hosted at https://briefready-one-sooty.vercel.app/ |
 | Verifier | Custom JavaScript, 44 lines plus a 52-line text normaliser | Unit tests include known bad quotes |
 | Tests | Vitest 5.1.2 | 484 tests pass in 28 files (13 December 2026) |
-| Cost and latency | Not measured for the model | Offline mode: mean 23 ms per request, N = 15 |
+| Cost and latency | Not measured for the model | Offline mode: mean 25 ms per request, N = 15 |
 
 ## Section 10: first results (add after the metrics table)
 
@@ -110,15 +110,16 @@ words beside each point. Survey question 10 tests it.
 | Verifier first-pass rejection rate | Reported | 0/50 (0.0%) |
 | Agreement with human reviewers | Reported | Not measured yet |
 | Quote-support rate | Reported | Not measured yet |
-| Time to write client questions | Reported | Not measured yet; n = [fill in: n] |
+| Time to write client questions | Reported | Not measured yet. Time study: Not started. |
 
 How to read these numbers:
 
 - They come from the offline rules, not from an AI model. The model path has not been run against the real API.
 - The offline rules were tuned on the 13 starter requests but not on the 2 real ones. Two real requests are too few to
   show how the tool does on real client messages.
-- The expected labels were set by one person (KA Abhinav), starting from a draft suggested with AI help, not
-  independently. They are not the two-person human labels this section plans.
+- The expected labels for the two real requests were set by one person (KA Abhinav), starting from a draft suggested
+  with AI help. The labels for the 13 starter requests came with the starter kit and have not been independently
+  reviewed. They are not the two-person human labels this section plans.
 - The offline rules copy quotes straight from the request, so a 0% rejection rate is expected. It says nothing about
   how often the model proposes a bad quote.
 - The test set has 13 written requests and 2 real requests: 6 very vague, 3 fairly detailed, 2 contradictory, 2 injected,
@@ -153,8 +154,8 @@ Round 3 improvement 2, checklists for more project types.
 
 | Planned for | Work | Status on 13 Dec 2026 |
 |---|---|---|
-| Pre-build | Survey, interviews, real requests | Open. Survey: [fill in: n]. Interviews: [fill in: n]. Real requests: 2 |
-| Pre-build | Test set labelling | Open. 13 written requests and 2 real requests. Labelled by one person, not by two |
+| Pre-build | Survey, interviews, real requests | Open. Survey: Not done. Interviews: Not done. Real requests: 2 |
+| Pre-build | Test set labelling | Open. 13 written requests and 2 real requests. Two-person labelling: Not done. |
 | Build week 1 | Ledger schema; verifier with unit tests | Done |
 | Build week 1 | First five requests through the extraction prompt | Slipped. 15 requests ran in offline mode. The model path has not been run against the real API |
 | Build week 2 | Structured output and retry logic | Done. Tested with a scripted model |
@@ -162,9 +163,9 @@ Round 3 improvement 2, checklists for more project types.
 | Build week 3 | Editable brief, ranked questions, readiness score | Done |
 | Build week 3 | Full test set run; labels fixed where the test exposes a problem | Slipped. 15 of 20 requests run, offline only; eight disagreements are open |
 | Build week 4 | Answer merge | Slipped. Moved to Round 3, as the cut line allowed |
-| Build week 4 | Accessibility pass | Done in code. Screen reader test: [fill in: which reader, date, result, or "not done"] |
-| Build week 4 | Time-to-questions study | Slipped. [fill in: new date] |
-| Build week 4 | Demo and document polish | [fill in: Done or Slipped] |
+| Build week 4 | Accessibility pass | Done in code. Screen reader test: Not done. |
+| Build week 4 | Time-to-questions study | Slipped. New date: Not scheduled |
+| Build week 4 | Demo and document polish | Slipped: no demo video was recorded. The live link and the written documents are the demo. |
 
 ## Section 14: Use of AI tools
 
@@ -176,7 +177,8 @@ The first commit contains this starter kit together with the first build phases.
 
 The app was then built with Claude Code from those prompts. The Round 2 documents were also drafted with Claude Code.
 
-The team reviewed and tested the code, and made the scope and design decisions.
+KA Abhinav ran the build prompts and reviewed and tested each step. We both checked the final product. The team made the
+scope and design decisions.
 
 The public build of the product uses no AI model. It labels requests with fixed rules. The model path is set up for
 Claude through the Anthropic API, model id `claude-haiku-5-5`. It is built and unit-tested, but it has not been run
@@ -189,13 +191,13 @@ The main libraries are React, Vite, Tailwind CSS, zod, Vitest and `@anthropic-ai
 | Where | Replace with |
 |---|---|
 | Section 1, paragraph starting "Round 1 asks for a plan" | This document covers the problem, the evidence, the users, the solution, the technical approach, the responsible design choices, the first results and what comes next. |
-| Section 1, last paragraph | The survey and interviews are reported in section 3 with their real sample sizes. The alternatives table still marks tools we have not tested. |
+| Section 1, last paragraph | The survey, interviews and time study were not done in Round 2. The alternatives table still marks tools we have not tested. |
 | Section 5, "BriefReady (planned)" | BriefReady |
 | Section 7, last paragraph ("Later, the user can paste the client's reply") | Pasting the client's reply is planned for Round 3. |
-| Section 9, "We will not say nothing is stored until..." | BriefReady stores no requests, and its logs hold no request text. The public build uses no AI model, so the text goes only to our server. In model mode Anthropic would receive the text under its Commercial Terms. Voice input uses the browser's built-in speech recognition. In Chrome the audio goes to Google's speech service, not to our server. BriefReady never receives or stores audio. [fill in: retention terms once read] |
+| Section 9, "We will not say nothing is stored until..." | BriefReady stores no requests, and its logs hold no request text. The public build uses no AI model, so the text goes only to our server. In model mode Anthropic would receive the text under its Commercial Terms. Voice input uses the browser's built-in speech recognition. In Chrome the audio goes to Google's speech service, not to our server. BriefReady never receives or stores audio. Anthropic's retention terms: Not read yet. The footer links Anthropic's Commercial Terms. |
 | Section 9, "A fixed notice appears on screen and on every export" | A fixed notice appears on screen, in the copied brief, in the download and on the printed page. It is not in the copied questions, because those are addressed to the client. |
-| Section 9, "Screen reader output has been tested in at least one reader" | [fill in: which reader and date. Delete the sentence if no test was done] |
-| Section 13, open items | [fill in: current status of each item] |
+| Section 9, "Screen reader output has been tested in at least one reader" | Screen reader test: Not done. (Delete the original sentence.) |
+| Section 13, open items | Survey, interviews, existing AI brief tools: Not done. Test set: partly done (13 written requests with starter-kit labels, and 2 real requests labelled by one person). Model version pinned and hosting: hosting on Vercel done, model not used in the live product. Anthropic data terms: not quoted yet. Team details and roles: done. Round rules and AI-use disclosure: done. |
 
 ## Screenshot walkthrough
 
