@@ -44,9 +44,28 @@ Other commands:
 | Command | What it does |
 |---|---|
 | `npm run dev` | Development mode: page on http://localhost:5173, API on http://localhost:8787 |
-| `npm test` | Runs the tests (477 passed). No network or key needed |
+| `npm test` | Runs the tests (484 passed). No network or key needed |
 | `node evals/run_eval.js --provider fake` | Runs the test set in offline mode and rewrites `evals/LATEST_RESULTS_fake.md` |
 | `node evals/run_eval.js --provider anthropic` | Runs the test set with Claude. Needs a key and costs money |
+
+## Results so far
+
+These are offline-mode results from 13 December 2026. The test set has 13 written requests and 2 real requests.
+
+| Rows | Agreement with the expected labels |
+|---|---|
+| 2 real requests | 13/16 (81.3%) |
+| 13 written starter requests | 58/63 (92.1%) |
+| All 15 | 71/79 (89.9%) |
+
+- The expected labels were set by one person (KA Abhinav), starting from a draft suggested with AI help, not
+  independently.
+- The offline rules were tuned on the 13 starter requests but not on the 2 real ones.
+- The real rows exposed a project-type detection problem. One real request (T22) asks for CRM hosting, but the tool used
+  the website checklist. It also marked the deliverable Confirmed from the quote "website": right status, wrong job.
+  Fixing this is part of Round 3 improvement 2 in [docs/ROUND2_SUBMISSION.md](docs/ROUND2_SUBMISSION.md).
+
+The full report is [evals/LATEST_RESULTS_fake.md](evals/LATEST_RESULTS_fake.md).
 
 ## Documents
 

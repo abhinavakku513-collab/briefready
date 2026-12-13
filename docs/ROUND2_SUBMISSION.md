@@ -87,8 +87,8 @@ determined attacker.
 
 **Not yet done**
 - Any run of the model path against the real API, including an evaluation. All results so far are from offline mode.
-- The full 20-request test set. It has 13 written requests, 0 real so far.
-- Labels made by two people. The current labels came with the starter kit (see section 8).
+- The full 20-request test set. It has 13 written requests and 2 real requests.
+- Labels made by two people. One person set the current labels (see "First results" in section 5).
 - Survey, interviews and time study results.
 - Answer merge, scope drift check and client confirmation sheet.
 
@@ -155,23 +155,36 @@ Browser: check quotes again, then show the split view, brief and questions
 - The host needs `LLM_PROVIDER`, `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` for model mode.
 
 **Tests**
-- `npm test` on 12 December 2026: 477 passed in 28 files.
+- `npm test` on 13 December 2026: 484 passed in 28 files.
 - They cover the verifier, pipeline, API, evaluation scoring and page components. They use no network, and the model is
   replaced by a scripted one. There are no automated browser tests.
 
-**First results, offline mode only** (12 December 2026, N = 13 written requests)
+**First results, offline mode only** (13 December 2026, N = 15: 13 written requests and 2 real requests)
 
 | Measure | Result |
 |---|---|
-| Quotes found in the request | 45/45 (100.0%) |
+| Quotes found in the request | 50/50 (100.0%) |
 | Invented quotes | 0 |
-| Agreement with the test-set labels | 58/63 (92.1%) |
+| Agreement with the expected labels, all 15 rows | 71/79 (89.9%) |
+| Agreement, 13 written starter rows | 58/63 (92.1%) |
+| Agreement, 2 real rows | 13/16 (81.3%) |
+| Project type detected correctly | 1 of 2 (the rows that record the expected checklist) |
 | Vague words found (recall) | 16/17 (94.1%) |
 | Flagged words that were correct (precision) | 16/16 (100.0%) |
 
-These numbers describe the rules, not the model. The rules were written and tested against several of the same
-requests. The labels came with the starter kit and are not independent human labels. We expect lower agreement on new
-requests. The full report is [LATEST_RESULTS_fake.md](../evals/LATEST_RESULTS_fake.md).
+How to read them:
+- They describe the rules, not the model.
+- The offline rules were tuned on the 13 starter requests but not on the 2 real ones. Two real requests are too few to
+  show how the tool does on real client messages.
+- The expected labels were set by one person (KA Abhinav), starting from a draft suggested with AI help, not
+  independently.
+- The real rows exposed a project-type detection problem. T22 asks for CRM hosting, but it mentions the client's current
+  website, so the tool used the website checklist. That checklist has no Scope or Inputs item, so both count as
+  disagreements. Fixing this is part of Round 3 improvement 2 (section 7).
+- T22's deliverable was marked Confirmed from the quote "website", even though the job is CRM hosting: right status,
+  wrong job. It still counts as an agreement, because agreement compares statuses only.
+
+The full report is [LATEST_RESULTS_fake.md](../evals/LATEST_RESULTS_fake.md).
 
 ## 6. Changes from the Round 1 plan
 
@@ -186,8 +199,8 @@ requests. The full report is [LATEST_RESULTS_fake.md](../evals/LATEST_RESULTS_fa
 | The verifier checks quotes on the server | The browser and the copied brief check them again | A mismatch can never appear as the client's words |
 | The notice appears on every export | On screen, in the copied brief, the download and the printed page. Not in the copied questions | The questions are addressed to the client |
 | Name the provider's retention policy | The footer names Anthropic and links its Commercial Terms. It states no retention period | [fill in: retention terms once read, or "not read yet"] |
-| Measure on 20 requests in build week 3 | 13 written requests, 0 real so far. Offline mode only | The other 7 are not written or collected yet |
-| Two people label every request | The labels came with the starter kit | [fill in: plan and date for the two-person labelling] |
+| Measure on 20 requests in build week 3 | 13 written requests and 2 real requests. Offline mode only | The other 5 are not written or collected yet |
+| Two people label every request | One person (KA Abhinav) set the labels, starting from a draft suggested with AI help, not independently | [fill in: plan and date for the two-person labelling] |
 | Answer merge in build week 4 | Moved to Round 3 | It was second on our Round 1 cut list. The core flow came first |
 
 Smaller decisions are recorded in [CHANGES_FROM_PLAN.md](CHANGES_FROM_PLAN.md).
@@ -198,7 +211,7 @@ Smaller decisions are recorded in [CHANGES_FROM_PLAN.md](CHANGES_FROM_PLAN.md).
 |---|---|
 | Survey (target 15 to 20) | [fill in: n responses] |
 | Interviews (target 3 to 5) | [fill in: n interviews] |
-| Test set (target 20) | 13 written requests, 0 real so far |
+| Test set (target 20) | 13 written requests and 2 real requests |
 | Two-person labelling | Not recorded. No agreement between labellers has been measured |
 | Time study (target 5 to 8 freelancers) | [fill in: n people, or "not started"] |
 | Model evaluation | Not run. The model path has not been run against the real API |
@@ -215,10 +228,13 @@ Smaller decisions are recorded in [CHANGES_FROM_PLAN.md](CHANGES_FROM_PLAN.md).
 ### 2. Checklists for more project types
 - **Problem:** We have only a website checklist and a short generic one. An app, logo or video request gets the generic
   one, so the brief never asks about things like platforms. A "web app" request gets the website one and is asked for a
-  page list. The Missing items do not fit the work.
-- **Behaviour:** BriefReady detects the project type and uses a separate checklist for app, design and video requests.
+  page list. The Missing items do not fit the work. One of our two real requests (T22) showed this: it asks for CRM
+  hosting, but the word "website" was enough to select the website checklist.
+- **Behaviour:** BriefReady detects the project type from the job asked for, not from any mention of a website. It uses a
+  separate checklist for app, design and video requests.
 - **Test:** "We need a mobile app for deliveries" is detected as an app. It asks about platforms (iOS/Android), accounts
-  and backend, and does not ask for a page count. The test set gains 5 non-website requests, and agreement is reported
+  and backend, and does not ask for a page count. T22 is detected as a general project, and its deliverable quote names
+  the CRM hosting. The test set gains 5 non-website requests, and agreement is reported
   per type.
 
 ### 3. Scope drift check
@@ -233,15 +249,18 @@ Smaller decisions are recorded in [CHANGES_FROM_PLAN.md](CHANGES_FROM_PLAN.md).
 ## 8. Team contributions and disclosure
 
 **Contributions**
-We built this together.
 
-Planned roles from Round 1 (a plan, not a record of who did what):
-- **KA Abhinav:** product, research, frontend, document.
-- **Shreya Chandel:** backend, model, evaluation.
+We built BriefReady together as a team of two and shared the work equally. We followed the roles from our Round 1 plan:
 
-In practice: [fill in: who did what, and how the team shared the work and the commits]
+- **KA Abhinav:** product, research and frontend (survey, test set, split view, highlights, editor and the documents).
+- **Shreya Chandel:** backend, model and evaluation (schema, extraction prompt, verifier, retry logic, model integration
+  and metric runs).
+- **Both of us:** accessibility, test runs, label review and the demo.
 
-All commits in the repository so far are under KA Abhinav's name.
+We used an AI assistant (Claude Code) to write most of the code from a starter kit and a series of prompts, and to help
+draft documents. The starter kit included the quote verifier, the checklists, the 13 test requests and the main build
+prompts. We reviewed and tested the results together. All commits are under KA Abhinav's name because the work was run
+from his machine. The main build prompts (P0 to P10) are in [docs/build-process](build-process/README.md).
 
 **Use of AI**
 - The Round 1 document was drafted with an AI assistant.

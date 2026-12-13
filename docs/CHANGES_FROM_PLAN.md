@@ -262,3 +262,23 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
 2. **Icons are always hidden from screen readers.** The word next to them, or the button's `aria-label`, carries the meaning.
 3. **`web/src/noSymbols.test.js` fails if an emoji or one of the old symbols returns,** in tests as well. A test that needs an
    emoji writes it as an escape code.
+
+## Real requests in the test set
+
+1. **Two real requests added (T21, T22).** The test set now has 13 written requests and 2 real requests. Offline results on
+   13 December 2026: real rows 13/16, starter rows 58/63, all 15 rows 71/79.
+2. **Who set the labels.** The expected labels were set by one person (KA Abhinav), starting from a draft suggested with AI
+   help, not independently. The plan was two labellers.
+3. **The offline rules were tuned on the 13 starter requests but not on the 2 real ones.** No labelling rule was changed
+   after the real rows were added.
+4. **New `expected_checklist` column** in `evals/testset.csv`: `website`, `generic`, or blank for "use the detected type". The
+   test that checks label ids uses it, so a row can record that the tool picks the wrong checklist. Any other value stops
+   the eval.
+5. **Project type has its own line in the eval report** ("Project type detected correctly: X of Y"), over the rows that fill
+   in the column. Items missing from the checklist the tool used still count as disagreements. The report also splits
+   agreement into written and real requests.
+6. **The real rows exposed a project-type detection problem.** T22 asks for CRM hosting, but the word "website" selects the
+   website checklist, so Scope and Inputs are absent. Not fixed here: it is part of Round 3 improvement 2.
+7. **T22's deliverable is right status, wrong job.** It was marked confirmed from the quote "website", but the job is CRM
+   hosting. The score counts it as an agreement because it compares statuses only. The report prints a note about it for
+   as long as a run gives that status and quote.

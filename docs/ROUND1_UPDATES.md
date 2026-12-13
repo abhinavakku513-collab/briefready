@@ -37,9 +37,9 @@ We added five things that were not in the plan:
 
 Three planned features moved to later rounds: answer merge, the scope drift check and the client confirmation sheet.
 
-The evaluation is behind plan. The test set has 13 written requests, 0 real so far. The target is 20. We have run all 13,
-in offline mode only. The labels for those requests
-came with our AI-generated starter kit. Two people have not labelled them yet.
+The evaluation is behind plan. The test set has 13 written requests and 2 real requests. The target is 20. We have run
+all 15, in offline mode only. The expected labels were set by one person (KA Abhinav), starting from a draft suggested
+with AI help, not independently. Two people have not labelled them yet.
 
 ## Section 3: Evidence and its current status
 
@@ -47,8 +47,8 @@ came with our AI-generated starter kit. Two people have not labelled them yet.
 |---|---|---|---|
 | Freelancer survey | 15 to 20 responses | [fill in: n] | 18 Dec 2026 |
 | Short interviews | 3 to 5 people | [fill in: n] | 22 Dec 2026 |
-| Anonymised real requests | 5 to 10 requests | 0 real so far (12 Dec 2026) | 22 Dec 2026 |
-| Full test set | 20 requests, two labellers | 13 written requests, 0 real so far (12 Dec 2026). No two-person labels recorded | 29 Dec 2026 |
+| Anonymised real requests | 5 to 10 requests | 2 real requests (13 Dec 2026) | 22 Dec 2026 |
+| Full test set | 20 requests, two labellers | 13 written requests and 2 real requests (13 Dec 2026). No two-person labels recorded | 29 Dec 2026 |
 | Time-to-questions pilot | 5 to 8 freelancers | [fill in: n] | Build week 4 |
 
 **Did H4 hold?** Not measured yet. H4 says a freelancer would trust a brief more if they could see the client's exact
@@ -87,24 +87,27 @@ words beside each point. Survey question 10 tests it.
 | Voice input | The browser's Web Speech API | No library and no server code |
 | Server and hosting | Plain Node.js handlers. Run on Vercel or any Node host | No database, no accounts. A model key, if set, stays on the server. Hosted at https://briefready-one-sooty.vercel.app/ |
 | Verifier | Custom JavaScript, 44 lines plus a 52-line text normaliser | Unit tests include known bad quotes |
-| Tests | Vitest 5.1.2 | 477 tests pass in 28 files (12 December 2026) |
-| Cost and latency | Not measured for the model | Offline mode: mean 22 ms per request, N = 13 |
+| Tests | Vitest 5.1.2 | 484 tests pass in 28 files (13 December 2026) |
+| Cost and latency | Not measured for the model | Offline mode: mean 23 ms per request, N = 15 |
 
 ## Section 10: first results (add after the metrics table)
 
-**First results: offline mode, 12 December 2026, N = 13 written requests**
+**First results: offline mode, 13 December 2026, N = 15 (13 written requests and 2 real requests)**
 
 | Metric | Target | Result |
 |---|---|---|
-| Grounding rate | 100% | 45/45 (100.0%) |
+| Grounding rate | 100% | 50/50 (100.0%) |
 | Invention count (quotes not in the request) | 0 | 0 |
-| Agreement with the test-set labels, overall | Reported | 58/63 (92.1%) |
-| Agreement, expected Confirmed | Reported | 25/26 (96.2%) |
-| Agreement, expected Unclear | Reported | 14/17 (82.4%) |
-| Agreement, expected Missing | Reported | 19/20 (95.0%) |
+| Agreement with the expected labels, all 15 rows | Reported | 71/79 (89.9%) |
+| Agreement, 13 written starter rows | Reported | 58/63 (92.1%) |
+| Agreement, 2 real rows | Reported | 13/16 (81.3%) |
+| Agreement, expected Confirmed | Reported | 27/29 (93.1%) |
+| Agreement, expected Unclear | Reported | 15/20 (75.0%) |
+| Agreement, expected Missing | Reported | 29/30 (96.7%) |
 | Vague-term recall | Reported | 16/17 (94.1%), over 8 requests |
 | Vague-term precision | Reported | 16/16 (100.0%), over 8 requests |
-| Verifier first-pass rejection rate | Reported | 0/45 (0.0%) |
+| Project type detected correctly | Reported | 1 of 2 (the rows that record the expected checklist) |
+| Verifier first-pass rejection rate | Reported | 0/50 (0.0%) |
 | Agreement with human reviewers | Reported | Not measured yet |
 | Quote-support rate | Reported | Not measured yet |
 | Time to write client questions | Reported | Not measured yet; n = [fill in: n] |
@@ -112,14 +115,16 @@ words beside each point. Survey question 10 tests it.
 How to read these numbers:
 
 - They come from the offline rules, not from an AI model. The model path has not been run against the real API.
-- The rules were written and tested against several of the same requests. We expect lower agreement on new ones.
-- The labels came with our AI-generated starter kit. They are not the two-person human labels this section plans.
+- The offline rules were tuned on the 13 starter requests but not on the 2 real ones. Two real requests are too few to
+  show how the tool does on real client messages.
+- The expected labels were set by one person (KA Abhinav), starting from a draft suggested with AI help, not
+  independently. They are not the two-person human labels this section plans.
 - The offline rules copy quotes straight from the request, so a 0% rejection rate is expected. It says nothing about
   how often the model proposes a bad quote.
-- The test set has 13 written requests, 0 real so far: 5 very vague, 2 fairly detailed, 2 contradictory, 2 injected, and 2 non-English or messy requests.
-  It still needs 3 detailed, 3 contradictory and 1 injected request.
+- The test set has 13 written requests and 2 real requests: 6 very vague, 3 fairly detailed, 2 contradictory, 2 injected,
+  and 2 non-English or messy requests. The planned mix still needs 2 detailed, 3 contradictory and 1 injected request.
 
-The tool disagreed with the labels five times:
+The tool disagreed with the labels eight times:
 
 | Request | Item | Label | Tool |
 |---|---|---|---|
@@ -128,25 +133,34 @@ The tool disagreed with the labels five times:
 | T11 | Pages | Unclear | Confirmed |
 | T11 | Budget | Confirmed | Unclear |
 | T12 | Deadline | Unclear | Confirmed |
+| T21 (real) | Design direction | Unclear | Missing |
+| T22 (real) | Scope | Confirmed | Not on the checklist used |
+| T22 (real) | Inputs | Unclear | Not on the checklist used |
 
 The two wrong Confirmed labels, T11 and T12, matter most. Both requests contradict themselves, and the rules do not
 notice contradictions.
+
+The real rows exposed a project-type detection problem. T22 asks for CRM hosting, but it mentions the client's current
+website, so the tool used the website checklist instead of the general one. That checklist has no Scope or Inputs item.
+The deliverable was also marked Confirmed from the quote "website", even though the job is CRM hosting: right status,
+wrong job. It still counts as an agreement, because agreement compares statuses only. Fixing the detection is part of
+Round 3 improvement 2, checklists for more project types.
 
 ## Section 11.2: Timeline
 
 "Open" means the work is not finished but its due date has not passed. Build commits so far are dated 11 and
 12 December 2026.
 
-| Planned for | Work | Status on 12 Dec 2026 |
+| Planned for | Work | Status on 13 Dec 2026 |
 |---|---|---|
-| Pre-build | Survey, interviews, real requests | Open. Survey: [fill in: n]. Interviews: [fill in: n]. Real requests: 0 so far |
-| Pre-build | Test set labelling | Open. 13 written requests, 0 real so far. Not labelled by two people |
+| Pre-build | Survey, interviews, real requests | Open. Survey: [fill in: n]. Interviews: [fill in: n]. Real requests: 2 |
+| Pre-build | Test set labelling | Open. 13 written requests and 2 real requests. Labelled by one person, not by two |
 | Build week 1 | Ledger schema; verifier with unit tests | Done |
-| Build week 1 | First five requests through the extraction prompt | Slipped. 13 requests ran in offline mode. The model path has not been run against the real API |
+| Build week 1 | First five requests through the extraction prompt | Slipped. 15 requests ran in offline mode. The model path has not been run against the real API |
 | Build week 2 | Structured output and retry logic | Done. Tested with a scripted model |
 | Build week 2 | Split view with highlights | Done |
 | Build week 3 | Editable brief, ranked questions, readiness score | Done |
-| Build week 3 | Full test set run; labels fixed where the test exposes a problem | Slipped. 13 of 20 requests run, offline only; five disagreements are open |
+| Build week 3 | Full test set run; labels fixed where the test exposes a problem | Slipped. 15 of 20 requests run, offline only; eight disagreements are open |
 | Build week 4 | Answer merge | Slipped. Moved to Round 3, as the cut line allowed |
 | Build week 4 | Accessibility pass | Done in code. Screen reader test: [fill in: which reader, date, result, or "not done"] |
 | Build week 4 | Time-to-questions study | Slipped. [fill in: new date] |

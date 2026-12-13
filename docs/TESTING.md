@@ -8,10 +8,14 @@
 | API | handler: 200/400/405/413/502, contract shape, no text in logs | `api/__tests__/` | `npm test` |
 | UI helpers | highlight segmenter, brief markdown builder | `web/src/**/*.test.js` | `npm test` |
 | Eval scoring | CSV parser, metrics, failure handling (offline extractor only) | `evals/__tests__/` | `npm test` |
-| Eval | 20-request test set vs hand labels | `evals/run_eval.js` → `evals/LATEST_RESULTS_<provider>.md` (`fake` or `anthropic`) | manual |
+| Eval | test set (target 20 requests) vs expected labels | `evals/run_eval.js` → `evals/LATEST_RESULTS_<provider>.md` (`fake` or `anthropic`) | manual |
 | Manual | checklist below | browser | before submission |
 
-Current status: `npm test` → 477 passed in 28 files (lib 222, web 186, evals 43, api 26).
+Current status: `npm test` → 484 passed in 28 files (lib 222, web 186, evals 50, api 26).
+
+The test set (`evals/testset.csv`) has 13 written requests and 2 real requests. Its `expected_checklist` column says which
+checklist the labels were written for: `website` or `generic`. Blank means "use the type the tool detects". The eval
+reports "Project type detected correctly: X of Y" over the rows that fill it in.
 
 ## 2. Acceptance tests (must pass before submission)
 1. "Build a modern website quickly." → website; deliverable confirmed; design + deadline unclear; 7 missing;

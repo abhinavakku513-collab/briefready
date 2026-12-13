@@ -5,6 +5,7 @@ import { MODEL_STATUSES } from '../lib/schema.js';
 
 const QUOTED = new Set(['confirmed', 'unclear']);
 const NON_ENGLISH_CATEGORY = 'non_english_or_messy';
+const PROJECT_TYPES = ['website', 'generic']; // what detectProjectType() can return
 
 /** "user-friendly" and "User friendly" are the same term. */
 const normTerm = (t) => String(t).toLowerCase().replace(/[\s-]+/g, ' ').trim();
@@ -30,6 +31,10 @@ export function toEvalRows(objects) {
     for (const [item, status] of Object.entries(expected)) {
       if (!MODEL_STATUSES.includes(status)) throw new Error(`Test set: ${id} expects unknown status "${status}" for ${item}.`);
     }
+    const expectedChecklist = o.expected_checklist.trim();
+    if (expectedChecklist && !PROJECT_TYPES.includes(expectedChecklist)) {
+      throw new Error(`Test set: ${id} has unknown expected_checklist "${expectedChecklist}".`);
+    }
     const category = o.category.trim();
     return {
       id,
@@ -37,6 +42,8 @@ export function toEvalRows(objects) {
       origin: o.real_or_written.trim(),
       text: o.request_text,
       expected,
+      // The checklist the labels were written for. null (blank in the CSV) = use the type the tool detects.
+      expectedChecklist: expectedChecklist || null,
       vagueTerms: [...new Set(o.vague_terms.split(';').map(normTerm).filter(Boolean))],
       // The category also holds messy English, so the hand-written note says which rows are not English.
       // Asking lib/input.js instead would only compare the detector with itself.
@@ -74,6 +81,10 @@ export function scoreRow(row, result) {
     };
   }
 
+  const projectType = row.expectedChecklist
+    ? { expected: row.expectedChecklist, got: result.projectType, ok: result.projectType === row.expectedChecklist }
+    : null;
+
   const unverified = result.items.filter((it) => it.status === 'unverified').length;
   return {
     labels,
@@ -88,6 +99,7 @@ export function scoreRow(row, result) {
     firstPassFailures: result.meta.firstPassFailures,
     retryFixed: result.meta.retryFixed,
     vague,
+    projectType,
     nonEnglishWarning: result.warnings.includes(NOT_ENGLISH_WARNING),
   };
 }
@@ -111,6 +123,8 @@ export function summarize(runs) {
   const firstPassFailures = sum(scores, (s) => s.firstPassFailures);
   const withUsage = runs.filter((r) => r.usage);
 
+  const typed = ok.filter((r) => r.score.projectType);
+
   const origins = {};
   for (const { row } of runs) origins[row.origin] = (origins[row.origin] ?? 0) + 1;
 
@@ -124,6 +138,13 @@ export function summarize(runs) {
     agreement: {
       overall: ratio(labels, (l) => l.ok),
       byStatus: Object.fromEntries(MODEL_STATUSES.map((s) => [s, ratio(labels.filter((l) => l.expected === s), (l) => l.ok)])),
+    },
+    agreementByOrigin: Object.fromEntries(Object.keys(origins).map((o) =>
+      [o, ratio(ok.filter((r) => r.row.origin === o).flatMap((r) => r.score.labels), (l) => l.ok)])),
+    projectType: {
+      ...ratio(typed, (r) => r.score.projectType.ok),
+      mismatches: typed.filter((r) => !r.score.projectType.ok)
+        .map((r) => ({ id: r.row.id, expected: r.score.projectType.expected, got: r.score.projectType.got })),
     },
     disagreements: list('labels').filter((l) => !l.ok).map(({ id, item, expected, got }) => ({ id, item, expected, got })),
     invented: list('invented'),

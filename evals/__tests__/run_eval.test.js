@@ -31,6 +31,27 @@ describe('offline run over the test set', () => {
   });
 });
 
+describe('project type in the report', () => {
+  const t22 = rows.filter((r) => r.id === 'T22');
+  const LINE = 'Project type detected correctly: 0 of 1';
+  const WRONG_JOB = /right status, wrong job/;
+
+  it('has its own line, lists the mismatch and keeps the absent items as disagreements', async () => {
+    const r = report(await runRows(t22, () => pickExtractor('fake', {})));
+    for (const out of [renderConsole(r), renderMarkdown(r)]) {
+      expect(out).toContain(LINE);
+      expect(out).toMatch(WRONG_JOB);
+    }
+    expect(r.summary.projectType.mismatches).toEqual([{ id: 'T22', expected: 'generic', got: 'website' }]);
+    expect(r.summary.disagreements.filter((d) => d.got === 'absent').map((d) => d.item)).toEqual(['scope', 'inputs']);
+  });
+  it('drops the wrong-job note when the deliverable no longer rests on that quote', async () => {
+    const runs = await runRows(t22, () => pickExtractor('fake', {}));
+    runs[0].result.items.find((it) => it.id === 'deliverable').quote = 'online CRM';
+    expect(renderConsole(report(runs)) + renderMarkdown(report(runs))).not.toMatch(WRONG_JOB);
+  });
+});
+
 describe('a request that fails', () => {
   it('is recorded, the run goes on, and the report says so', async () => {
     let calls = 0;

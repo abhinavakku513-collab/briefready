@@ -64,6 +64,23 @@ const share = ({ n, of }) => (of ? `${n}/${of} (${((100 * n) / of).toFixed(1)}%)
 const ms = (n) => (n < 10 ? n.toFixed(1) : String(Math.round(n)));
 const listOr = (items, f) => (items.length ? items.map(f).join(', ') : 'none');
 
+/**
+ * Findings from reading the results by hand, which the metrics cannot see. A note is printed only while the run
+ * still gives that item that status and quote, so it disappears once the problem is fixed.
+ */
+const REVIEW_NOTES = [
+  {
+    id: 'T22', item: 'deliverable', status: 'confirmed', quote: 'website',
+    note: 'T22 deliverable was marked confirmed from the quote "website", but the job is CRM hosting: right status, wrong job. '
+      + 'It still counts as an agreement, because agreement compares statuses only.',
+  },
+];
+const reviewNotes = (runs) => REVIEW_NOTES.filter((n) => runs.some((r) => r.row.id === n.id
+  && r.result?.items.some((it) => it.id === n.item && it.status === n.status && it.quote.toLowerCase() === n.quote)))
+  .map((n) => n.note);
+
+const projectTypeLine = ({ n, of }) => `Project type detected correctly: ${n} of ${of}`;
+
 /** [metric, value] pairs, shared by the console and the committed summary. */
 function summaryLines(s) {
   return [
@@ -72,6 +89,7 @@ function summaryLines(s) {
     ['Invented quotes (must be 0)', s.invented.length ? `${s.invented.length}: ${listOr(s.invented, (x) => `${x.id} ${x.item}`)}` : '0'],
     ['Label agreement, overall', share(s.agreement.overall)],
     ...Object.entries(s.agreement.byStatus).map(([status, r]) => [`Label agreement, expected ${status}`, share(r)]),
+    ...Object.entries(s.agreementByOrigin).map(([origin, r]) => [`Label agreement, ${origin} requests`, share(r)]),
     ['Vague-term recall', `${share(s.vague.recall)}, over ${s.vague.requests} requests`],
     ['Vague-term precision', `${share(s.vague.precision)}, over ${s.vague.requests} requests`],
     ['Vague terms missed', listOr(s.vague.missed, (x) => `${x.id} "${x.term}"`)],
@@ -98,16 +116,20 @@ export function renderConsole(report) {
   lines.splice(1, 0, widths.map((w) => '-'.repeat(w)).join('  '));
   const summary = summaryLines(report.summary);
   const w = Math.max(...summary.map(([k]) => k.length));
-  const { disagreements, failed } = report.summary;
+  const { disagreements, failed, projectType } = report.summary;
   return [
     ...lines,
     '',
     `Summary (provider: ${report.provider}, model: ${report.model})`,
     ...summary.map(([k, v]) => `  ${k.padEnd(w)}  ${v}`),
     '',
-    `Disagreements with the hand labels: ${disagreements.length}`,
+    projectTypeLine(projectType),
+    ...projectType.mismatches.map((m) => `  ${m.id}  expected ${m.expected}, tool used ${m.got}`),
+    '',
+    `Disagreements with the expected labels: ${disagreements.length}`,
     ...disagreements.map((d) => `  ${d.id}  ${d.item}: expected ${d.expected}, tool said ${d.got}`),
     ...failed.map((f) => `  ${f.id}  FAILED: ${f.error}`),
+    ...reviewNotes(report.runs).map((note) => `Note: ${note}`),
   ].join('\n');
 }
 
@@ -117,8 +139,8 @@ const mdTable = (head, rows) =>
 const PROVIDER_CAVEAT = {
   fake:
     'This run used the **offline rule-based extractor, not a language model**. It says nothing about how well the model labels '
-    + 'requests. The rules were also written and unit-tested against several of these same requests, so agreement here is '
-    + 'likely higher than it would be on new ones.',
+    + 'requests. The rules were tuned on the written starter requests but not on the real ones, so agreement on the written '
+    + 'rows is likely higher than it would be on new requests.',
   anthropic:
     'This is a single run. Model output varies between runs, so small differences are not meaningful. The system prompt contains '
     + 'the "modern website" example, which is close to T01.',
@@ -133,14 +155,15 @@ export function renderMarkdown(report) {
   const bullets = [
     n < TARGET_REQUESTS || real === 0
       ? `The test set is **still being filled with real anonymised requests** (target: ${TARGET_REQUESTS} requests in total). `
-        + `It has ${real} real request${real === 1 ? '' : 's'} so far.${real === 0 ? ' These numbers do not show how the tool does on real client messages.' : ''}`
+        + `It has ${real} real request${real === 1 ? '' : 's'} so far, too few to show how the tool does on real client messages.`
       : null,
     PROVIDER_CAVEAT[report.provider],
     labels ? `The test set is small: one changed label moves overall agreement by ${(100 / labels).toFixed(1)} points.` : null,
     'Grounding and invented quotes check the pipeline, not the extractor: a quote that fails the verifier is shown as "unverified" '
       + 'instead. The first-pass rejection rate shows how often the extractor proposed a bad quote.',
     'Grounding means a quote is in the request. It does not mean the label is right; label agreement measures that.',
-    'Agreement counts only the items that have a hand label. No second-labeller check is recorded for those labels.',
+    'Agreement counts only the items that have an expected label. One person set those labels, starting from a draft suggested '
+      + 'with AI help, so they are not independent. No second-labeller check is recorded.',
     'Vague-term figures skip requests with no hand-listed terms, so false alarms on those requests are not counted.',
     s.failed.length ? 'Failed requests are left out of every metric except "Requests scored" and tokens.' : null,
   ].filter(Boolean);
@@ -160,10 +183,19 @@ export function renderMarkdown(report) {
     mdTable(['Metric', 'Result'], summaryLines(s)),
     '## Per request',
     mdTable(HEAD, report.runs.map(tableRow)),
-    '## Disagreements with the hand labels',
+    '## Project type',
+    `${projectTypeLine(s.projectType)} (requests with an \`expected_checklist\`).`,
+    ...(s.projectType.mismatches.length
+      ? [
+        mdTable(['Request', 'Expected checklist', 'Tool used'], s.projectType.mismatches.map((m) => [m.id, m.expected, m.got])),
+        'Items the tool\'s checklist lacks are marked "absent" below and count as disagreements.',
+      ]
+      : []),
+    '## Disagreements with the expected labels',
     s.disagreements.length
       ? mdTable(['Request', 'Item', 'Expected', 'Tool'], s.disagreements.map((d) => [d.id, d.item, d.expected, d.got]))
       : 'None.',
+    ...reviewNotes(report.runs).map((note) => `**Note:** ${note}`),
   ];
   if (s.failed.length) sections.push('## Failed requests', mdTable(['Request', 'Error'], s.failed.map((f) => [f.id, f.error])));
   return `${sections.join('\n\n')}\n`;
