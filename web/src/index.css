@@ -7,6 +7,18 @@
     outline-offset: 2px;
   }
 
+  /* Touch screens (Round 3 P5): every control is at least 44px tall, so it is easy to tap. */
+  @media (pointer: coarse) {
+    button,
+    select {
+      min-height: 44px;
+    }
+    input[type='checkbox'] {
+      min-width: 24px;
+      min-height: 24px;
+    }
+  }
+
   /* Browsers give <mark> a yellow background; highlight colours come from utilities instead. */
   mark {
     background-color: transparent;

@@ -44,6 +44,9 @@ class MiniElement extends MiniNode {
   removeAttribute(name) { delete this.attributes[name]; }
   get options() { return this.all('option'); }
   focus() { this.ownerDocument.activeElement = this; }
+  blur() { if (this.ownerDocument.activeElement === this) this.ownerDocument.activeElement = this.ownerDocument.body; }
+  /** No layout: records the last element scrolled to, so tests can check it. */
+  scrollIntoView(options) { this.ownerDocument.scrolledTo = { element: this, options }; }
   /** Descendants with this tag name, in document order. */
   all(tag) {
     const kids = this.childNodes.filter((c) => c.nodeType === 1);
@@ -81,6 +84,24 @@ export function click(el) {
   }
 }
 
+/** Type into a textarea or input, or pick an option in a select, like a person: React's onChange runs. */
+export function type(el, value) {
+  if (!el) throw new Error('type: element not found');
+  if (el.hasAttribute('disabled')) return;
+  el.value = value;
+  dispatch(el, el.nodeName === 'SELECT' ? 'change' : 'input');
+}
+
+function findById(node, id) {
+  for (const c of node.childNodes) {
+    if (c.nodeType !== 1) continue;
+    if (c.attributes.id === id) return c;
+    const hit = findById(c, id);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 /** Set the globals React needs. Returns the document. */
 export function installMiniDom() {
   const document = new MiniNode(9, '#document', null);
@@ -90,8 +111,14 @@ export function installMiniDom() {
   document.documentElement = document.appendChild(document.createElement('html'));
   document.body = document.documentElement.appendChild(document.createElement('body'));
   document.activeElement = document.body;
+  document.getElementById = (id) => findById(document, id);
+  // React handles 'input' events as changes only when the document says it supports them ('oninput' in document).
+  document.oninput = null;
   globalThis.document = document;
-  globalThis.window = { document, HTMLIFrameElement: class {}, addEventListener() {}, removeEventListener() {} };
+  globalThis.window = {
+    document, HTMLIFrameElement: class {}, addEventListener() {}, removeEventListener() {},
+    scrollTo(...args) { document.windowScrolledTo = args; },
+  };
   document.defaultView = window;
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   return document;

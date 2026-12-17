@@ -1,5 +1,7 @@
 import Icon from './Icon.jsx';
 
+export const NO_LOGIN_TEXT = 'No login needed. Nothing is saved on our server.';
+
 function ProviderBadge({ health }) {
   if (!health) return null;
   if (health.offline) {
@@ -46,6 +48,7 @@ export default function Header({ health, children }) {
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">BriefReady</h1>
             <p className="text-slate-800">Every line traces back to what the client said</p>
+            <p className="mt-1 text-sm font-medium text-slate-800">{NO_LOGIN_TEXT}</p>
           </div>
           <ProviderBadge health={health} />
         </div>

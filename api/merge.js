@@ -4,7 +4,7 @@
 // text in a response error or a log line (CLAUDE.md rule 6). Offline rule-based labelling only: no model call.
 
 import { mergeReply, MergeError, BRIEF_MISMATCH_ERROR } from '../lib/merge.js';
-import { checkInput, countWords, EMPTY_ERROR } from '../lib/input.js';
+import { checkInput, countWords, hasWords, EMPTY_ERROR } from '../lib/input.js';
 import { SchemaError, parseMergeBody } from '../lib/schema.js';
 import { createRateLimiter, clientKey } from '../lib/rateLimit.js';
 import { send, readJsonBody, envInt } from '../lib/http.js';
@@ -12,6 +12,8 @@ import { RATE_LIMIT_ERROR, GENERIC_ERROR } from './analyze.js';
 
 export { BRIEF_MISMATCH_ERROR };
 export const REPLY_EMPTY_ERROR = "Paste the client's reply first.";
+export const REPLY_NO_WORDS_ERROR = "The reply has no words in it. Paste the client's answer as text.";
+export const REPLY_NOT_TEXT_ERROR = 'The reply must be plain text.';
 export const MERGE_FAILED_ERROR = 'The reply could not be merged. Please try again.';
 const BAD_JSON_ERROR = 'The request body must be JSON with the brief and the reply.';
 const fmt = (n) => n.toLocaleString('en-US');
@@ -21,6 +23,7 @@ function checkTexts({ requestText, reply, earlierReplies }, maxWords) {
   const request = checkInput(requestText, { maxWords });
   if (!request.ok) return request.error;
   if (!reply.trim()) return REPLY_EMPTY_ERROR;
+  if (!hasWords(reply)) return REPLY_NO_WORDS_ERROR;
   for (const [i, text] of [reply, ...earlierReplies].entries()) {
     const words = countWords(text);
     if (words > maxWords) {
@@ -64,7 +67,13 @@ export function createMergeHandler({
         if (body.aborted) { status = body.status; return undefined; }
         return reply(body.status, { error: body.error });
       }
-      const parsed = parseMergeBody(body.value);
+      const raw = body.value;
+      if (raw !== null && (typeof raw !== 'object' || Array.isArray(raw))) return reply(400, { error: BAD_JSON_ERROR });
+      const sentReply = raw?.reply;
+      if (sentReply !== undefined && sentReply !== null && typeof sentReply !== 'string') {
+        return reply(400, { error: REPLY_NOT_TEXT_ERROR });
+      }
+      const parsed = parseMergeBody(raw);
       if (!parsed.ok) return reply(400, { error: parsed.field === 'reply' ? REPLY_EMPTY_ERROR : parsed.error });
       const input = parsed.value;
       words = countWords(input.requestText);

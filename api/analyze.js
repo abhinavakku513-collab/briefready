@@ -81,6 +81,10 @@ export function createAnalyzeHandler({
         if (body.aborted) { status = body.status; return undefined; } // connection already dropped
         return reply(body.status, { error: body.error });
       }
+      // A JSON list, string or number parses fine but is not the {"text": ...} object the API takes.
+      if (body.value !== null && (typeof body.value !== 'object' || Array.isArray(body.value))) {
+        return reply(400, { error: BAD_JSON_ERROR });
+      }
       const text = body.value && typeof body.value === 'object' ? body.value.text : undefined;
       words = countWords(typeof text === 'string' ? text : '');
       // Check input before taking a daily-cap slot, so a rejected request never uses one.

@@ -79,9 +79,10 @@ describe('PasteStep', () => {
 describe('ErrorPanel', () => {
   const render = (health) => textOf(renderToStaticMarkup(<ErrorPanel message="It broke." health={health} onRetry={() => {}} />));
 
-  it('always offers "Try again"', () => {
+  it('offers "Retry" when there is something to retry, and not otherwise (Round 3 P5)', () => {
     expect(render(null)).toContain('It broke.');
-    expect(render(null)).toContain('Try again');
+    expect(render(null)).toContain('Retry');
+    expect(textOf(renderToStaticMarkup(<ErrorPanel message="Paste a client request first." health={null} />))).not.toContain('Retry');
   });
 
   it('mentions offline mode only when the server is in model mode', () => {

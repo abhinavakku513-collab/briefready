@@ -10,6 +10,9 @@ Team hackmeduo: KA Abhinav, Shreya Chandel.
 
 **Live link:** <https://briefready-one-sooty.vercel.app/>
 
+**No login needed.** Nothing is saved on our server. Your current work is kept in this browser tab only
+(sessionStorage), so a refresh does not lose it; closing the tab or clicking "Start over" deletes it.
+
 **Try it:** open the link, click "Vague website", then "Analyse request". No login or key needed.
 
 **No AI model in the public build.** The live link labels requests with fixed rules (offline mode). The code path that
@@ -17,7 +20,51 @@ uses Claude is built and unit-tested, but it has not been run against the real A
 
 ## Quick start
 
-### Setup
+### From a fresh clone (offline mode, no key)
+
+You need Node.js 22.12 or newer (`node --version`) and git.
+
+```bash
+git clone https://github.com/abhinavakku513-collab/briefready.git
+cd briefready
+npm install
+npm test
+npm run dev
+```
+
+Then open **http://localhost:5173** in your browser. `npm run dev` starts both the page (port 5173) and the API
+(port 8787); stop it with Ctrl+C. If 5173 is already taken, Vite uses the next free port (5174, ...) and prints the
+address to open. With no `.env` file the app runs in offline mode: rule-based labelling, no AI model,
+no key, no cost.
+
+### What each step of the app does
+
+1. **Paste the client request.** Paste an email or chat message (or click an example). "Analyse request" sends it to
+   the server, which labels each checklist item; nothing is stored there.
+2. **Review.** Shows each item as Confirmed, Unclear, Missing or Unverified, with the client's exact words underlined in
+   the request. You can switch the project type (website, mobile app, branding, restaurant, general).
+3. **Draft brief.** Edit the confirmed points, add your own, then copy, download (.md) or print the brief.
+   **Client replied?** Paste the client's answer and "Merge reply" fills in open points, only where the reply's exact
+   words back them up.
+4. **Questions for the client.** A ranked list of questions about what is unclear or missing; tick the ones you want
+   and copy them as a message.
+
+"Start over" (under Step 1) clears the request, the brief and everything saved in the tab, after asking you to confirm.
+
+### Known limits
+
+- **Offline mode is rule-based.** The public build uses fixed rules, not an AI model, so labels can be wrong; check
+  Unclear and Unverified points. The Claude path is built and unit-tested but has not been run against the real API.
+- **Tuned for English.** Other languages show a warning, and labels may be wrong.
+- **One request at a time, up to 3,000 words** (request body up to 100 KB). Up to 10 client replies per brief.
+- **Requests stop after 15 seconds** with "This is taking too long. Try again." and a Retry button.
+- **Rate limit:** 20 requests per 10 minutes per connection for analyse, and the same again for merge. The limit is
+  kept per server instance, so it is best-effort on serverless hosts.
+- **Nothing is kept after the tab closes.** There are no accounts, no history and no sharing links.
+- **Voice input** works only in browsers with speech recognition (Chrome, Edge, Safari) and may send audio to the
+  browser's speech service.
+
+### Setup with a key (optional)
 
 You need Node.js 22.12 or newer. No API key is needed for offline mode.
 
@@ -44,7 +91,7 @@ Other commands:
 | Command | What it does |
 |---|---|
 | `npm run dev` | Development mode: page on http://localhost:5173, API on http://localhost:8787 |
-| `npm test` | Runs the tests (484 passed). No network or key needed |
+| `npm test` | Runs the tests (841 passed). No network or key needed |
 | `node evals/run_eval.js --provider fake` | Runs the test set in offline mode and rewrites `evals/LATEST_RESULTS_fake.md` |
 | `node evals/run_eval.js --provider anthropic` | Runs the test set with Claude. Needs a key and costs money |
 

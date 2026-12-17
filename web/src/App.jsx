@@ -13,7 +13,10 @@ import QuestionsPanel from './components/QuestionsPanel.jsx';
 import MergeStep, { MERGING_TEXT, WhatChanged } from './components/MergeStep.jsx';
 import Footer from './components/Footer.jsx';
 import Icon from './components/Icon.jsx';
-import { analyzeRequest, fetchHealth, mergeReplyRequest } from './api.js';
+import StartOver from './components/StartOver.jsx';
+import EmptySteps from './components/EmptySteps.jsx';
+import { ApiError, analyzeRequest, fetchHealth, mergeReplyRequest } from './api.js';
+import { clearSession, loadSession, saveSession } from './lib/session.js';
 import { createDraft, mergeDraft, toEdits } from './lib/briefEdits.js';
 import { resolveConflict } from './lib/replies.js';
 import { buildSegments } from './lib/segments.js';
@@ -24,6 +27,13 @@ import { buildQuestions } from '../../lib/questions.js';
 import { getChecklist } from '../../lib/checklists.js';
 
 const FLASH_MS = 1600;
+const ANALYSE_FAILED = 'Could not analyse the request. Please try again.';
+const MERGE_FAILED = 'Could not merge the reply. Please try again.';
+
+/** Only an ApiError carries a message written for people; anything else (a bug) gets the plain fallback. */
+const plainError = (err, fallback) => (err instanceof ApiError ? err.message : fallback);
+/** Sending the same request again can help unless the server said the input itself is wrong. */
+const canRetry = (err) => !(err instanceof ApiError) || err.kind !== 'input';
 
 function announce(counts, warnings) {
   const base = `Analysis ready: ${counts.confirmed} confirmed, ${counts.unclear} unclear, ${counts.missing} missing`;
@@ -74,31 +84,43 @@ function focusAndScrollTo(heading) {
 }
 
 export default function App() {
-  const [text, setText] = useState('');
-  const [status, setStatus] = useState('empty'); // empty | loading | results | error
-  const [result, setResult] = useState(null);
-  const [draft, setDraft] = useState(null); // the user's edits to the brief and questions (lib/briefEdits.js)
+  // Round 3 P5: what this tab saved before a refresh (lib/session.js). Read once; null when there is none.
+  const [saved] = useState(() => loadSession());
+  const [text, setText] = useState(saved?.text ?? '');
+  const [status, setStatus] = useState(saved?.analysis ? 'results' : 'empty'); // empty | loading | results | error
+  const [result, setResult] = useState(saved?.analysis?.result ?? null);
+  const [draft, setDraft] = useState(saved?.analysis?.draft ?? null); // the user's edits (lib/briefEdits.js)
   const [error, setError] = useState('');
+  const [errorRetryable, setErrorRetryable] = useState(true);
   const [flashItemId, setFlashItemId] = useState(null);
   const [liveMessage, setLiveMessage] = useState('');
   const [health, setHealth] = useState(null); // null until /api/health answers
   // Answer merge (task P3): the client replies merged so far, the reply being typed, and the last merge outcome.
-  const [replies, setReplies] = useState([]);
-  const [replyText, setReplyText] = useState('');
+  const [replies, setReplies] = useState(saved?.analysis?.replies ?? []);
+  const [replyText, setReplyText] = useState(saved?.replyText ?? '');
   const [merging, setMerging] = useState(false);
-  const [mergeError, setMergeError] = useState('');
+  const [mergeError, setMergeError] = useState(null); // {message, retryable} | null
   const [mergeOutcome, setMergeOutcome] = useState(null); // {changes, conflicts, message, warnings}
 
-  const lastSubmitted = useRef('');
-  const lastType = useRef(null); // the dropdown choice of the last run, so Retry repeats it
+  // The text and dropdown choice of the last run, so Retry and the project-type picker repeat them. After a refresh
+  // they come from the restored result: its own request text, and its type only if the user had chosen it.
+  const lastSubmitted = useRef(saved?.analysis?.result.requestText ?? '');
+  const lastType = useRef(saved?.analysis?.result.detection?.overridden ? saved.analysis.result.projectType : null);
+  const lastMergeReply = useRef(''); // the reply text of the last merge, so Retry re-sends exactly that
   const abortRef = useRef(null); // set while a request is running
   const flashTimer = useRef(null);
   const reviewHeading = useRef(null);
   const errorHeading = useRef(null);
   const mergeAbort = useRef(null);
   const changesHeading = useRef(null);
+  const restored = useRef(Boolean(saved?.analysis)); // a restored page must not grab focus or scroll on load
 
   const view = useResultView(result, replies);
+
+  // Save on every change. Failures are ignored inside saveSession: without storage the app works, it just forgets.
+  useEffect(() => {
+    saveSession({ text, replyText, analysis: result && draft ? { result, draft, replies } : null });
+  }, [text, replyText, result, draft, replies]);
 
   useEffect(
     () => () => {
@@ -120,6 +142,10 @@ export default function App() {
   // Every analysis goes through 'loading', so this runs once per outcome. The submit button loses focus when it
   // is disabled, so without this keyboard users would start again from the top of the page.
   useEffect(() => {
+    if (restored.current) {
+      restored.current = false;
+      return;
+    }
     if (status === 'results') focusAndScrollTo(reviewHeading.current);
     if (status === 'error') focusAndScrollTo(errorHeading.current);
   }, [status]);
@@ -139,7 +165,7 @@ export default function App() {
     mergeAbort.current?.abort();
     setReplies([]);
     setMergeOutcome(null);
-    setMergeError('');
+    setMergeError(null);
     setStatus('loading');
     setError('');
     setLiveMessage(LOADING_TEXT);
@@ -157,11 +183,12 @@ export default function App() {
       if (err?.name === 'AbortError' || ac.signal.aborted) return;
       setResult(null);
       setDraft(null);
-      setError(err?.message || 'Could not analyse the request. Please try again.');
+      setError(plainError(err, ANALYSE_FAILED));
+      setErrorRetryable(canRetry(err));
       setStatus('error');
       setLiveMessage('');
     } finally {
-      abortRef.current = null;
+      if (abortRef.current === ac) abortRef.current = null;
     }
   }, []);
 
@@ -185,19 +212,21 @@ export default function App() {
     setDraft((d) => mergeDraft(d, shown, buildQuestions(shown, getChecklist(result.projectType)), changedIds));
   }
 
-  async function mergeReply() {
+  /** @param {string} reply  the text to merge: the box, or for Retry the reply that failed */
+  async function mergeReply(reply = replyText) {
     if (mergeAbort.current || !result) return;
     const ac = new AbortController();
     mergeAbort.current = ac;
+    lastMergeReply.current = reply;
     setMerging(true);
-    setMergeError('');
+    setMergeError(null);
     setLiveMessage(MERGING_TEXT);
     try {
       const out = await mergeReplyRequest({
-        requestText: result.requestText, projectType: result.projectType, items: result.items, reply: replyText, earlierReplies: replies,
+        requestText: result.requestText, projectType: result.projectType, items: result.items, reply, earlierReplies: replies,
       }, { signal: ac.signal });
       if (ac.signal.aborted) return;
-      const nextReplies = [...replies, replyText];
+      const nextReplies = [...replies, reply];
       setReplies(nextReplies);
       applyItems(out.items, nextReplies, [...out.changes.map((c) => c.id), ...out.conflicts.map((c) => c.id)]);
       setReplyText('');
@@ -205,12 +234,40 @@ export default function App() {
       setLiveMessage(announceMerge(out));
     } catch (err) {
       if (err?.name === 'AbortError' || ac.signal.aborted) return;
-      setMergeError(err?.message || 'Could not merge the reply. Please try again.');
+      setMergeError({ message: plainError(err, MERGE_FAILED), retryable: canRetry(err) });
       setLiveMessage('');
     } finally {
-      mergeAbort.current = null;
-      setMerging(false);
+      // A newer merge (or Start over) may own the ref by now; only clear our own.
+      if (mergeAbort.current === ac) {
+        mergeAbort.current = null;
+        setMerging(false);
+      }
     }
+  }
+
+  /** Start over (after the confirm step): stop anything running, forget everything, and go back to an empty Step 1. */
+  function startOver() {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    mergeAbort.current?.abort();
+    mergeAbort.current = null;
+    lastSubmitted.current = '';
+    lastType.current = null;
+    lastMergeReply.current = '';
+    setText('');
+    setStatus('empty');
+    setResult(null);
+    setDraft(null);
+    setError('');
+    setReplies([]);
+    setReplyText('');
+    setMerging(false);
+    setMergeError(null);
+    setMergeOutcome(null);
+    clearSession();
+    setLiveMessage('Cleared. Paste a new request to start again.');
+    document.getElementById('request-text')?.focus({ preventScroll: true });
+    window.scrollTo?.({ top: 0, behavior: scrollBehavior() });
   }
 
   function settleConflict(id, choice) {
@@ -239,12 +296,23 @@ export default function App() {
             onSubmit={() => run(text)}
             loading={status === 'loading'}
           />
+          {(text.trim() || result) && (
+            <div className="mt-3 flex justify-end print:hidden">
+              <StartOver onClear={startOver} />
+            </div>
+          )}
         </div>
 
         {status === 'loading' && <LoadingPanel />}
         {status === 'error' && (
-          <ErrorPanel message={error} health={health} onRetry={() => run(lastSubmitted.current, lastType.current)} headingRef={errorHeading} />
+          <ErrorPanel
+            message={error}
+            health={health}
+            onRetry={errorRetryable ? () => run(lastSubmitted.current, lastType.current) : undefined}
+            headingRef={errorHeading}
+          />
         )}
+        {(status === 'empty' || status === 'error') && <EmptySteps />}
 
         {status === 'results' && view && draft && (
           <>
@@ -288,7 +356,8 @@ export default function App() {
               onMerge={mergeReply}
               loading={merging}
               replyCount={replies.length}
-              error={mergeError}
+              error={mergeError?.message}
+              onRetry={mergeError?.retryable ? () => mergeReply(lastMergeReply.current) : undefined}
             >
               {mergeOutcome && (
                 <>

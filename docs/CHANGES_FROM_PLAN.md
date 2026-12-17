@@ -407,3 +407,31 @@ The P3 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they di
     tool moved higher than the label allows; an upgrade that stopped short (missing → unclear when the label says
     confirmed) is counted as "missed or partial", and a source mismatch is a disagreement. The file itself has not been
     written yet: the cases should be labelled by hand, not generated from the tool's output.
+
+## Round 3 task P5: reliability and usability
+
+1. **Text with no letters or digits is rejected.** A request or reply of only emojis, symbols or spaces now gets a 400
+   ("The request has no words in it. Paste the client's message as text."). Before, it ran a full analysis and came back
+   all Missing. A wrong type (`"text": 42`) says "The request must be plain text." instead of "Paste a client request
+   first.", and a JSON body that is a list or a string is treated as bad JSON. No labelling rule changed; the eval
+   figures are identical.
+2. **Server errors show the connection message.** The task says a network failure or a server error shows "Could not
+   reach BriefReady. Check your connection and try again." So every 5xx does, including the 502 that used to say "The
+   analysis failed". 4xx messages from the server are still shown, but only if they are one short line of plain text;
+   anything else falls back to a fixed message. A 429 always shows "Too many requests. Wait about 10 minutes and try again."
+   The rate-limit window is 10 minutes (the server's own message says "a few minutes"), so the page says so. The task
+   asked for "Wait a minute"; that was changed because it was optimistic.
+3. **Retry only where it can help.** The error panel's button is now "Retry" (was "Try again"). It is left out when the
+   server said the input itself is wrong (empty, no words, too long), because sending it again fails the same way.
+4. **What is saved for a refresh.** sessionStorage holds the request box, the reply box, and (after an analysis) the API
+   result, the draft with its edits, and the merged replies. The chosen project type is the result's own `projectType`
+   with `detection.overridden`. The "What changed" panel and error messages are not saved. A restored page does not move
+   focus or scroll. Restored quotes still pass through `displayItems()`, so edited storage cannot show words as the
+   client's that the client did not write.
+5. **Start over** sits under Step 1 whenever there is text or a brief, and confirms inline (not `window.confirm`), with
+   focus on Cancel. "New request" at the bottom still only scrolls back to Step 1 without clearing.
+6. **Crash screen.** A top-level error boundary shows "Something went wrong on this page. Start over to try again." in
+   place of a blank page. Its Start over clears sessionStorage before reloading, so a refresh cannot bring back a state
+   that breaks the page.
+7. **Tap targets.** On touch screens (`pointer: coarse`) every button and select is at least 44 px tall. Desktop sizes
+   are unchanged.

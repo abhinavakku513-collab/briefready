@@ -1,6 +1,7 @@
 import Icon from './Icon.jsx';
 import StatusBadge from './StatusBadge.jsx';
 import { STATUS } from '../lib/status.js';
+import { REPLY_HINT } from '../lib/hints.js';
 
 export const MERGING_TEXT = 'Merging the reply and checking every quote…';
 const BUTTON = 'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 hover:bg-slate-100';
@@ -93,11 +94,13 @@ export function WhatChanged({ changes, conflicts, message, onResolve, headingRef
 /**
  * Step 3b: paste the client's reply and merge it into the brief.
  * @param {{reply: string, onReplyChange: (t: string) => void, onMerge: () => void, loading: boolean, replyCount: number,
- *          maxReplies?: number, error?: string, children?: any}} props  children: the What changed panel
+ *          maxReplies?: number, error?: string, onRetry?: () => void, children?: any}} props
+ *        onRetry: shown as a Retry button with the error (timeouts and connection problems); children: What changed
  */
-export default function MergeStep({ reply, onReplyChange, onMerge, loading, replyCount, maxReplies = 10, error, children }) {
+export default function MergeStep({ reply, onReplyChange, onMerge, loading, replyCount, maxReplies = 10, error, onRetry, children }) {
   const full = replyCount >= maxReplies;
-  const canMerge = !loading && !full && reply.trim().length > 0;
+  const empty = reply.trim().length === 0;
+  const canMerge = !loading && !full && !empty;
 
   function submit(e) {
     e.preventDefault();
@@ -122,6 +125,7 @@ export default function MergeStep({ reply, onReplyChange, onMerge, loading, repl
             rows={4}
             value={reply}
             onChange={(e) => onReplyChange(e.target.value)}
+            aria-describedby={empty && !full ? 'reply-hint' : undefined}
             placeholder="Paste the client's answer here, without the quoted earlier messages."
             className="mt-1 block w-full resize-y rounded-lg border border-slate-300 bg-white p-3 text-base leading-relaxed text-slate-900 placeholder:text-slate-500"
           />
@@ -132,19 +136,37 @@ export default function MergeStep({ reply, onReplyChange, onMerge, loading, repl
             </p>
           )}
         </div>
-        <button
-          type="submit"
-          disabled={!canMerge}
-          className="inline-flex items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-500"
-        >
-          {loading && <Spinner />}
-          {loading ? MERGING_TEXT : 'Merge reply'}
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            type="submit"
+            disabled={!canMerge}
+            aria-describedby={empty && !full ? 'reply-hint' : undefined}
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-slate-900 px-5 py-2.5 font-semibold text-white hover:bg-slate-700 disabled:cursor-not-allowed disabled:bg-slate-500"
+          >
+            {loading && <Spinner />}
+            {loading ? MERGING_TEXT : 'Merge reply'}
+          </button>
+          {empty && !full && !loading && (
+            <p id="reply-hint" className="text-sm text-slate-700">{REPLY_HINT}</p>
+          )}
+        </div>
         {error && (
-          <p role="alert" className="flex gap-2 rounded-md bg-rose-50 p-2 text-sm text-rose-800">
-            <Icon name="warning" className="mt-0.75" />
-            <span>{error}</span>
-          </p>
+          <div role="alert" className="flex flex-wrap items-center gap-3 rounded-md bg-rose-50 p-2 text-sm text-rose-800">
+            <p className="flex gap-2">
+              <Icon name="warning" className="mt-0.75" />
+              <span>{error}</span>
+            </p>
+            {onRetry && (
+              <button
+                type="button"
+                onClick={onRetry}
+                disabled={loading}
+                className="min-h-11 rounded-lg bg-rose-800 px-4 py-2 font-semibold text-white hover:bg-rose-900 disabled:opacity-60"
+              >
+                Retry
+              </button>
+            )}
+          </div>
         )}
       </form>
       {children}
