@@ -35,13 +35,16 @@ Hosting later: Vercel (`api/` folder = serverless functions, `vercel.json`) or a
 - Server validates the tool input with zod (second layer).
 
 ## 3. API contract
-`POST /api/analyze` — body `{"text": string}` (JSON, ≤ 100 KB)
+`POST /api/analyze` — body `{"text": string, "projectType"?: "website" | "mobile_app" | "branding" | "restaurant" | "generic" | null}`
+(JSON, ≤ 100 KB). `projectType` is the user's choice of checklist and wins over detection; null or absent = detect.
 
 200 response:
 ```json
 {
   "requestText": "Build a modern website quickly.",
   "projectType": "website",
+  "detection": { "detected": "website", "overridden": false,
+                 "reasons": [{ "keyword": "website", "quote": "website", "span": { "start": 15, "end": 22 } }] },
   "items": [
     {
       "id": "design_direction",
@@ -67,12 +70,13 @@ Hosting later: Vercel (`api/` folder = serverless functions, `vercel.json`) or a
             "unverified": 0, "latencyMs": 12 }
 }
 ```
+`detection.reasons` are slices of `requestText` at `span` that passed `verifyQuote` (lib/projectType.js).
 Span offsets are JavaScript string indices (UTF-16 code units), the same in Node and the browser.
 Rules: `items` has exactly one entry per checklist id, in checklist order. `quote` and `span` are non-null only
 for confirmed/unclear. `quote` is the slice of `requestText` at `span` (client's exact characters).
 Unverified items: `quote: null`, `span: null`, `warning: "The model suggested a quote that is not in the request."`.
 
-Errors: `400 {"error": "..."}` empty text / over MAX_WORDS / bad JSON; `405` non-POST; `413` body > 100 KB;
+Errors: `400 {"error": "..."}` empty text / over MAX_WORDS / bad JSON / unknown `projectType`; `405` non-POST; `413` body > 100 KB;
 `429 {"error": "..."}` with a `Retry-After` header when a visitor passes the rate limit (default 20 per 10 minutes).
 Model trouble never reaches the user as an error. On a model failure, a missing key or the daily cap
 (`MODEL_DAILY_CAP`, default 300), the server re-runs the request with the offline extractor and adds the warning

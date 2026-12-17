@@ -1,10 +1,10 @@
-// POST /api/analyze (ARCHITECTURE §3). Plain Node (req, res) only, so the same handler runs under
+// POST /api/analyze (ARCHITECTURE §3). Body: {"text": string, "projectType"?: one of PROJECT_TYPES or null}. Plain Node (req, res) only, so the same handler runs under
 // server/server.js and as a Vercel Node function. Never puts request text or stack traces in a
 // response or a log line (CLAUDE.md rule 6).
 
 import { analyze, InputError } from '../lib/pipeline.js';
 import { checkInput, countWords } from '../lib/input.js';
-import { SchemaError } from '../lib/schema.js';
+import { SchemaError, parseProjectType } from '../lib/schema.js';
 import { ProviderError } from '../lib/extract/errors.js';
 import { getExtractor as defaultGetExtractor } from '../lib/extract/index.js';
 import { createRateLimiter, clientKey } from '../lib/rateLimit.js';
@@ -146,6 +146,10 @@ export function createAnalyzeHandler({
       // Check input before taking a daily-cap slot, so a rejected request never uses one.
       const input = checkInput(text, { maxWords });
       if (!input.ok) return reply(400, { error: input.error });
+      // Optional checklist override (zod, lib/schema.js). It wins over detection.
+      const chosen = parseProjectType(body.value && typeof body.value === 'object' ? body.value.projectType : undefined);
+      if (!chosen.ok) return reply(400, { error: chosen.error });
+      const projectType = chosen.value;
 
       let extractor = getExtractor();
       let modelEx = null;
@@ -156,7 +160,7 @@ export function createAnalyzeHandler({
       provider = extractor.name;
 
       try {
-        out = await analyze(text, { extractor, maxWords });
+        out = await analyze(text, { extractor, maxWords, projectType });
       } catch (err) {
         const modelTrouble = err instanceof SchemaError || err instanceof ProviderError;
         if (!modelTrouble) throw err;
@@ -165,7 +169,7 @@ export function createAnalyzeHandler({
         extractor = offlineWith(MODEL_FAILED_NOTE);
         provider = extractor.name;
         try {
-          out = await analyze(text, { extractor, maxWords });
+          out = await analyze(text, { extractor, maxWords, projectType });
         } catch {
           return reply(502, { error: ANALYSIS_FAILED_ERROR });
         }

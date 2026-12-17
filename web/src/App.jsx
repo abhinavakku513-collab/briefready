@@ -6,6 +6,7 @@ import Warnings from './components/Warnings.jsx';
 import ErrorPanel from './components/ErrorPanel.jsx';
 import RequestView from './components/RequestView.jsx';
 import Readiness from './components/Readiness.jsx';
+import ProjectTypePicker from './components/ProjectTypePicker.jsx';
 import ItemList from './components/ItemList.jsx';
 import BriefEditor from './components/BriefEditor.jsx';
 import QuestionsPanel from './components/QuestionsPanel.jsx';
@@ -74,6 +75,7 @@ export default function App() {
   const [health, setHealth] = useState(null); // null until /api/health answers
 
   const lastSubmitted = useRef('');
+  const lastType = useRef(null); // the dropdown choice of the last run, so Retry repeats it
   const abortRef = useRef(null); // set while a request is running
   const flashTimer = useRef(null);
   const reviewHeading = useRef(null);
@@ -104,17 +106,19 @@ export default function App() {
     if (status === 'error') focusAndScrollTo(errorHeading.current);
   }, [status]);
 
-  const run = useCallback(async (input) => {
+  // projectType: null = let the server detect it (a new paste); a type = the user's choice in the dropdown.
+  const run = useCallback(async (input, projectType = null) => {
     // The disabled button stops most double submits; this also stops two that arrive before React re-renders.
     if (abortRef.current) return;
     const ac = new AbortController();
     abortRef.current = ac;
     lastSubmitted.current = input;
+    lastType.current = projectType;
     setStatus('loading');
     setError('');
     setLiveMessage(LOADING_TEXT);
     try {
-      const body = await analyzeRequest(input, { signal: ac.signal });
+      const body = await analyzeRequest(input, { signal: ac.signal, projectType });
       if (ac.signal.aborted) return;
       const items = displayItems(body.requestText, body.items);
       setResult(body);
@@ -172,7 +176,7 @@ export default function App() {
 
         {status === 'loading' && <LoadingPanel />}
         {status === 'error' && (
-          <ErrorPanel message={error} health={health} onRetry={() => run(lastSubmitted.current)} headingRef={errorHeading} />
+          <ErrorPanel message={error} health={health} onRetry={() => run(lastSubmitted.current, lastType.current)} headingRef={errorHeading} />
         )}
 
         {status === 'results' && view && draft && (
@@ -185,6 +189,13 @@ export default function App() {
               <div className="grid gap-6 lg:grid-cols-2 lg:items-start">
                 <RequestView segments={view.segments} flashItemId={flashItemId} />
                 <div className="space-y-6">
+                  <ProjectTypePicker
+                    projectType={result.projectType}
+                    detection={result.detection}
+                    // Re-runs the text that produced these results, not whatever is in the box now.
+                    onChange={(type) => run(lastSubmitted.current, type)}
+                    disabled={status === 'loading'}
+                  />
                   <Readiness readiness={view.readiness} />
                   {/* From this result, not from /api/health: a failed model call falls back to the offline rules. */}
                   <ItemList

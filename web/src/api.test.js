@@ -26,6 +26,15 @@ describe('analyzeRequest', () => {
     expect(JSON.parse(init.body)).toEqual({ text: 'Build a site' });
   });
 
+  it('sends projectType only when the user chose one', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(200, { items: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    await analyzeRequest('Build a site', { projectType: 'restaurant' });
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ text: 'Build a site', projectType: 'restaurant' });
+    await analyzeRequest('Build a site', { projectType: null });
+    expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ text: 'Build a site' });
+  });
+
   it('throws the server error message', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(400, { error: 'Paste a client request first.' })));
     await expect(analyzeRequest('')).rejects.toThrow('Paste a client request first.');

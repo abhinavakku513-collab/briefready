@@ -19,16 +19,17 @@ async function readJson(res) {
 
 /**
  * @param {string} text
- * @param {{signal?: AbortSignal}} [opts]
+ * @param {{signal?: AbortSignal, projectType?: string|null}} [opts]  projectType: the checklist the user chose
+ *        in the dropdown; left out of the body when null, so the server detects the type.
  * @returns {Promise<object>} the 200 response body
  */
-export async function analyzeRequest(text, { signal } = {}) {
+export async function analyzeRequest(text, { signal, projectType = null } = {}) {
   let res;
   try {
     res = await fetch('/api/analyze', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text }),
+      body: JSON.stringify(projectType ? { text, projectType } : { text }),
       signal,
     });
   } catch (err) {

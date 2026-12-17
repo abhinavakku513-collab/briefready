@@ -13,7 +13,7 @@ import { SchemaError } from '../../lib/schema.js';
 import { T01 } from '../../lib/__tests__/fixtures.js';
 
 // Top-level keys of the 200 response in docs/ARCHITECTURE.md §3.
-const CONTRACT_KEYS = ['requestText', 'projectType', 'items', 'vagueTerms', 'questions', 'readiness', 'warnings', 'meta'];
+const CONTRACT_KEYS = ['requestText', 'projectType', 'detection', 'items', 'vagueTerms', 'questions', 'readiness', 'warnings', 'meta'];
 
 /** Start a server on a free port; returns {url, close}. */
 async function start(opts) {
@@ -79,6 +79,35 @@ describe('server with the default handlers (offline provider)', () => {
     expect(body.requestText).toBe(T01);
     expect(body.items).toHaveLength(10);
     expect(body.meta.provider).toBe('fake');
+  });
+
+  it('detects the project type and returns verified detection reasons', async () => {
+    const text = 'We need an Android app for our gym, on the Play Store.';
+    const body = await (await postJson(srv.url, { text })).json();
+    expect(body.projectType).toBe('mobile_app');
+    expect(body.detection).toMatchObject({ detected: 'mobile_app', overridden: false });
+    for (const r of body.detection.reasons) expect(text.slice(r.span.start, r.span.end)).toBe(r.quote);
+  });
+
+  it('projectType override beats detection', async () => {
+    const res = await postJson(srv.url, { text: T01, projectType: 'restaurant' });
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.projectType).toBe('restaurant');
+    expect(body.detection).toMatchObject({ detected: 'website', overridden: true });
+    expect(body.items).toHaveLength(10);
+    expect(body.items[0].id).toBe('pages');
+  });
+
+  it('projectType null or absent means "detect"', async () => {
+    const body = await (await postJson(srv.url, { text: T01, projectType: null })).json();
+    expect(body.projectType).toBe('website');
+  });
+
+  it.each(['shop', 'Website', 7, ['website'], { type: 'website' }])('bad projectType %j → 400 with the validation error', async (bad) => {
+    const res = await postJson(srv.url, { text: T01, projectType: bad });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('projectType must be one of: website, mobile_app, branding, restaurant, generic.');
   });
 
   it('GET /api/analyze → 405 with an Allow header', async () => {

@@ -2,10 +2,10 @@
 
 import { NOT_ENGLISH_WARNING } from '../lib/input.js';
 import { MODEL_STATUSES } from '../lib/schema.js';
+import { PROJECT_TYPES, getChecklist } from '../lib/checklists.js';
 
 const QUOTED = new Set(['confirmed', 'unclear']);
 const NON_ENGLISH_CATEGORY = 'non_english_or_messy';
-const PROJECT_TYPES = ['website', 'generic']; // what detectProjectType() can return
 
 /** "user-friendly" and "User friendly" are the same term. */
 const normTerm = (t) => String(t).toLowerCase().replace(/[\s-]+/g, ' ').trim();
@@ -81,8 +81,10 @@ export function scoreRow(row, result) {
     };
   }
 
+  // What detection picked, even when the eval pinned the checklist used for the labels (result.detection).
+  const detected = result.detection?.detected ?? result.projectType;
   const projectType = row.expectedChecklist
-    ? { expected: row.expectedChecklist, got: result.projectType, ok: result.projectType === row.expectedChecklist }
+    ? { expected: row.expectedChecklist, got: detected, ok: detected === row.expectedChecklist }
     : null;
 
   const unverified = result.items.filter((it) => it.status === 'unverified').length;
@@ -169,4 +171,73 @@ export function summarize(runs) {
       ? { input: sum(withUsage, (r) => r.usage.input_tokens), output: sum(withUsage, (r) => r.usage.output_tokens) }
       : null,
   };
+}
+
+/**
+ * Rows of evals/testset_types.csv (one row per request and checklist item) as eval rows, one per request.
+ * Throws on anything the tool could never match, so a typo in the hand labels is reported, not scored.
+ * Columns: id, type, real_or_written, request, expected_type, item, expected_status, quote.
+ */
+export function toTypeEvalRows(objects) {
+  const byId = new Map();
+  for (const o of objects) {
+    const id = o.id.trim();
+    if (!id) throw new Error('Type test set: a row has no id.');
+    const type = o.expected_type.trim();
+    if (!PROJECT_TYPES.includes(type)) throw new Error(`Type test set: ${id} has unknown expected_type "${type}".`);
+    let row = byId.get(id);
+    if (!row) {
+      row = {
+        id,
+        category: o.type.trim(),
+        origin: o.real_or_written.trim(),
+        text: o.request,
+        expected: {},
+        expectedQuotes: {},
+        expectedChecklist: type,
+        vagueTerms: [], // this set has no hand-listed vague words
+        nonEnglish: false,
+      };
+      byId.set(id, row);
+    }
+    if (row.text !== o.request) throw new Error(`Type test set: ${id} has more than one request text.`);
+    if (row.expectedChecklist !== type) throw new Error(`Type test set: ${id} has more than one expected_type.`);
+    const item = o.item.trim();
+    const status = o.expected_status.trim();
+    if (!getChecklist(type).some((c) => c.id === item)) {
+      throw new Error(`Type test set: ${id} item "${item}" is not an item of the ${type} checklist.`);
+    }
+    if (item in row.expected) throw new Error(`Type test set: ${id} labels ${item} twice.`);
+    if (!MODEL_STATUSES.includes(status)) throw new Error(`Type test set: ${id} expects unknown status "${status}" for ${item}.`);
+    const quote = o.quote ?? '';
+    if (status === 'missing' && quote.trim()) throw new Error(`Type test set: ${id} has a quote for missing item ${item}.`);
+    if (status !== 'missing' && (!quote.trim() || !o.request.includes(quote))) {
+      throw new Error(`Type test set: ${id} quote for ${item} is not in the request.`);
+    }
+    row.expected[item] = status;
+    row.expectedQuotes[item] = quote || null;
+  }
+  return [...byId.values()];
+}
+
+/**
+ * The summary, split by the expected project type. Per type: detection accuracy, label agreement (overall and per
+ * expected status), grounding and invented quotes, plus the disagreements to list.
+ */
+export function summarizeByType(runs) {
+  const types = PROJECT_TYPES.filter((t) => runs.some((r) => r.row.expectedChecklist === t));
+  return Object.fromEntries(types.map((type) => {
+    const s = summarize(runs.filter((r) => r.row.expectedChecklist === type));
+    return [type, {
+      requests: s.requests,
+      scored: s.scored,
+      failed: s.failed,
+      detection: s.projectType,
+      agreement: s.agreement,
+      grounding: s.grounding,
+      invented: s.invented,
+      unverified: s.verifier.unverified,
+      disagreements: s.disagreements,
+    }];
+  }));
 }
