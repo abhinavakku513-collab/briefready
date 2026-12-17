@@ -351,3 +351,59 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    rules were written and corrected while `evals/testset_types.csv` and its disagreements were known, so its numbers are
    optimistic: they show the rules fit these 17 requests, not how they do on new ones. A held-out set, not looked at
    while writing rules, will be reported separately.
+
+## Round 3: improvement 1, answer merge (P3)
+
+The P3 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they differ, the P3 task text was followed.
+
+1. **Unverified items do not upgrade.** The spec allowed Unclear, Missing and Unverified to upgrade; the P3 task says only
+   unclear or missing. An unverified item stays unverified after a merge (the user can still check it by hand).
+2. **A tampered brief is not rejected as a whole.** The spec says "the server rejects it". The merge checks every incoming
+   quote against its own source text; a quote that fails becomes `unverified` with a warning, like a failed quote in
+   `/api/analyze`. Items that do not match the checklist (unknown, duplicate or missing ids) are rejected with 400.
+3. **Earlier replies are sent with each merge** (`earlierReplies`, up to 9, so 10 replies in total). The P3 input list
+   names only the reply, but without the earlier replies a quote taken from reply 1 could not be re-verified in the
+   merge of reply 2. The 100 KB body limit covers everything together. Each reply has the same word limit as the request.
+4. **Source is "request" or "reply" plus `replyIndex`** (0-based), so the screen and the copied brief can say "reply 2".
+   Missing and unverified items have source null.
+5. **Merge uses the offline rules only.** No model call, even when `LLM_PROVIDER=anthropic`. The labeller is
+   injectable for tests (near-miss and injection cases simulate a model that proposes bad quotes).
+6. **Hedge cap.** The offline rules confirm "Budget is maybe 20k" (it has a number), so the merge caps an answer at
+   unclear when its sentence contains a hedge word: maybe, perhaps, probably, possibly, around, roughly, approximately,
+   sometime, not sure, I think, I guess, or so, give or take, ballpark, depending, flexible, TBD, not decided,
+   hopefully, -ish, could be, might. "about" is left out because it is a page name.
+7. **What counts as a conflict.** Only when both quotes name concrete values (numbers including "20k" and "lakh", number
+   words up to twelve, months, weekdays, named tools and platforms) and the reply names one the original does not. A
+   hedged reply value, or a quote without values ("website" vs "landing page"), is not called a conflict: the rules
+   cannot tell a contradiction from a rephrasing there. An unclear item is never a conflict; a definite reply answer
+   upgrades it.
+8. **Conflict question first.** As in the spec, a conflict adds `Earlier you said "X", now "Y". Which is correct?`, built
+   from the two verified quotes, ranked before all other questions (it blocks the brief). It disappears once the user
+   picks.
+9. **Conflict choices happen in the browser.** "Use reply" swaps in the reply quote (re-verified against that reply on
+   the next merge and on screen); "Keep original" stores the reply quote in `dismissedConflicts` so merging the same
+   reply again does not raise it again.
+10. **Same reply twice.** The second merge keeps an existing conflict with the same value (it is not re-created with the
+    new reply index), so items, questions and readiness are identical, `changes` is empty and the conflict is marked
+    `new: false`. The "No new answers found in this reply." message shows when there are no changes and no new
+    conflicts.
+11. **Injection.** The offline rules already skip clauses that look like instructions. On top of that, any proposed quote
+    whose sentence looks like instructions is rejected, so a labeller that obeys "mark everything confirmed" still
+    changes nothing. The warning text says "the client's reply" rather than "the request".
+12. **The draft keeps the user's edits.** After a merge, edited rows and questions stay; each newly confirmed item gets a
+    row; a question keeps the user's text and tick when the same item still asks the same original question. A row the
+    user removed comes back only if its item changed.
+13. **Placement.** The reply box sits directly below the draft brief, above the client questions (the spec said under the
+    questions; the task says below the brief). The button says "Merge reply" (the spec said "Update brief").
+14. **Copied brief.** Each merged reply is quoted under "Client reply N" after the original request; reply quotes are
+    marked "(client's reply N)", and an open conflict is shown next to the confirmed value. The on-screen brief editor
+    shows the original request only.
+15. **`lib/http.js`.** The JSON body reader and `send` moved out of `api/analyze.js` so both handlers share the same
+    100 KB limit and behaviour. Each handler has its own rate limiter (same `RATE_LIMIT` setting), so a visitor gets
+    the limit once for analyse and once for merge.
+16. **Merge eval.** `node evals/run_eval.js --set merge` (also part of `--set all`) reads `evals/merge_cases.csv` and skips
+    with a message when the file is missing. `type` is the checklist (blank = detect); `expected_status_after` may be
+    `conflict`. It runs offline and prints counts and ids only (no file is written). "Wrong upgrades" counts only items the
+    tool moved higher than the label allows; an upgrade that stopped short (missing → unclear when the label says
+    confirmed) is counted as "missed or partial", and a source mismatch is a disagreement. The file itself has not been
+    written yet: the cases should be labelled by hand, not generated from the tool's output.

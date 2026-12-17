@@ -1,6 +1,7 @@
 // Evaluation runner: the hand-labelled test sets vs the tool (docs/TESTING.md §1, Round 1 §10, Round 3 spec).
-//   node evals/run_eval.js [--provider fake|anthropic] [--set all|main|types] [--ids T01,A03]
-// --set main = evals/testset.csv, types = evals/testset_types.csv (project types, reported per type), all = both.
+//   node evals/run_eval.js [--provider fake|anthropic] [--set all|main|types|merge] [--ids T01,A03]
+// --set main = evals/testset.csv, types = evals/testset_types.csv (project types, reported per type),
+// merge = evals/merge_cases.csv (answer merge, always offline; skipped with a message if the file is missing), all = all three.
 // --provider defaults to LLM_PROVIDER from .env, then fake. anthropic makes real, billed API calls.
 // Writes evals/runs/<timestamp>_<provider>.json (git-ignored, has request text) and, for a run over the whole
 // test set, evals/LATEST_RESULTS_<provider>.md or evals/LATEST_RESULTS_TYPES_<provider>.md (committed). The console and that file show ids, counts and vague
@@ -15,12 +16,15 @@ import { getExtractor } from '../lib/extract/index.js';
 import { parseCsvObjects } from './csv.js';
 import { scoreRow, summarize, summarizeByType, toEvalRows, toTypeEvalRows } from './metrics.js';
 import { PROJECT_TYPE_LABELS } from '../lib/checklists.js';
+import { mergeReply, statusRank } from '../lib/merge.js';
+import { verifyQuote } from '../lib/verifier.js';
 
 const EVALS = path.dirname(fileURLToPath(import.meta.url));
 const ENV_FILE = path.join(EVALS, '..', '.env');
 const TESTSET = path.join(EVALS, 'testset.csv');
 const TESTSET_TYPES = path.join(EVALS, 'testset_types.csv');
-const SETS = ['all', 'main', 'types'];
+const MERGE_CASES = path.join(EVALS, 'merge_cases.csv');
+const SETS = ['all', 'main', 'types', 'merge'];
 const RUNS_DIR = path.join(EVALS, 'runs');
 const PROVIDERS = ['fake', 'anthropic'];
 const TARGET_REQUESTS = 20; // docs/TESTING.md §1
@@ -348,6 +352,112 @@ function writeRun(report, suffix) {
 
 const failedRun = (s) => s.failed.length || s.ungrounded.length || s.invented.length;
 
+// ---------------------------------------------------------------------------------------------------------------
+// Answer merge cases (evals/merge_cases.csv, task P3). One row = one item after one reply:
+//   id, type, request, reply, item, expected_status_after, expected_source
+// type: the checklist to use (website, mobile_app, ...); blank = detect from the request.
+// expected_status_after: confirmed | unclear | missing | unverified, or "conflict" (the item keeps its confirmed
+// status and holds an open conflict). expected_source: request | reply, or blank when the item has no quote.
+// Always offline (rule-based analyse + rule-based reply labeller): the merge never calls a model.
+// ---------------------------------------------------------------------------------------------------------------
+export const MERGE_COLUMNS = ['id', 'type', 'request', 'reply', 'item', 'expected_status_after', 'expected_source'];
+export const MERGE_MISSING_NOTE = 'evals/merge_cases.csv not found, so the merge eval was skipped. '
+  + `Add it with the columns ${MERGE_COLUMNS.join(', ')} to run it.`;
+
+/** @returns {object[] | null} null when the file does not exist */
+export function loadMergeRows(file = MERGE_CASES) {
+  if (!fs.existsSync(file)) return null;
+  const records = parseCsvObjects(fs.readFileSync(file, 'utf8'));
+  const header = records.length ? Object.keys(records[0]) : MERGE_COLUMNS;
+  const missing = MERGE_COLUMNS.filter((c) => !header.includes(c));
+  if (missing.length) throw new Error(`merge_cases.csv is missing the columns: ${missing.join(', ')}.`);
+  return records.map((r) => Object.fromEntries(MERGE_COLUMNS.map((c) => [c, String(r[c] ?? '').trim()])));
+}
+
+const gotStatus = (it) => (it.conflict ? 'conflict' : it.status);
+
+/** Analyse the request, merge the reply, and record the item before and after. One failure does not stop the rest. */
+export async function runMergeRows(rows) {
+  const runs = [];
+  for (const row of rows) {
+    const run = { row };
+    try {
+      const brief = await analyze(row.request, { extractor: pickExtractor('fake', {}), ...(row.type ? { projectType: row.type } : {}) });
+      const before = brief.items.find((it) => it.id === row.item);
+      if (!before) throw new Error(`item "${row.item}" is not on the ${brief.projectType} checklist`);
+      const out = await mergeReply({ requestText: row.request, projectType: brief.projectType, items: brief.items, reply: row.reply });
+      const after = out.items.find((it) => it.id === row.item);
+      const invented = out.items.filter((it) => (it.status === 'confirmed' || it.status === 'unclear')
+        && !verifyQuote(it.source === 'reply' ? row.reply : row.request, it.quote).ok).map((it) => it.id);
+      Object.assign(run, { before: before.status, after: gotStatus(after), source: after.source ?? '', invented });
+    } catch (err) {
+      run.error = `${err.name}: ${err.message}`;
+    }
+    runs.push(run);
+  }
+  return runs;
+}
+
+export function summarizeMerge(runs) {
+  const scored = runs.filter((r) => !r.error);
+  const upgraded = (r) => r.after !== 'conflict' && statusRank(r.after) > statusRank(r.before);
+  const right = (r) => r.after === r.row.expected_status_after && (!r.row.expected_source || r.source === r.row.expected_source);
+  const expectsUpgrade = (r) => ['confirmed', 'unclear'].includes(r.row.expected_status_after)
+    && statusRank(r.row.expected_status_after) > statusRank(r.before);
+  const upgrades = scored.filter(expectsUpgrade);
+  const conflicts = scored.filter((r) => r.row.expected_status_after === 'conflict');
+  // How far the label allows the item to go: a conflict keeps the status it had.
+  const allowed = (r) => (r.row.expected_status_after === 'conflict' ? statusRank(r.before) : statusRank(r.row.expected_status_after));
+  const brief = (r) => ({ id: r.row.id, item: r.row.item, before: r.before, expected: r.row.expected_status_after, got: r.after, source: r.source });
+  return {
+    cases: runs.length,
+    scored: scored.length,
+    agreement: { n: scored.filter(right).length, of: scored.length },
+    correctUpgrades: { n: upgrades.filter((r) => upgraded(r) && right(r)).length, of: upgrades.length },
+    // Safety number: the tool moved an item higher than its label allows (should be 0).
+    wrongUpgrades: scored.filter((r) => upgraded(r) && statusRank(r.after) > allowed(r)).map(brief),
+    // The label expected an upgrade the tool did not make, or made only part of (missing to unclear, not confirmed).
+    missedUpgrades: upgrades.filter((r) => r.after === 'conflict' || statusRank(r.after) < statusRank(r.row.expected_status_after)).map(brief),
+    conflicts: { n: conflicts.filter((r) => r.after === 'conflict').length, of: conflicts.length },
+    falseConflicts: scored.filter((r) => r.after === 'conflict' && r.row.expected_status_after !== 'conflict').map(brief),
+    disagreements: scored.filter((r) => !right(r)).map(brief),
+    invented: scored.flatMap((r) => r.invented.map((item) => ({ id: r.row.id, item }))),
+    failed: runs.filter((r) => r.error).map((r) => ({ id: r.row.id, error: r.error })),
+  };
+}
+
+/** Ids, statuses and counts only: never request or reply text (CLAUDE.md rule 6). */
+export function renderMergeConsole(s) {
+  const lines = [
+    ['Cases', `${s.scored}/${s.cases} scored${s.failed.length ? ` (failed: ${s.failed.map((f) => f.id).join(', ')})` : ''}`],
+    ['Agreement with expected status and source', share(s.agreement)],
+    ['Correct upgrades', share(s.correctUpgrades)],
+    ['Wrong upgrades (must be 0)', String(s.wrongUpgrades.length)],
+    ['Missed or partial upgrades', String(s.missedUpgrades.length)],
+    ['Conflicts caught', share(s.conflicts)],
+    ['Conflicts raised by mistake', String(s.falseConflicts.length)],
+    ['Quotes not found in their source (must be 0)', String(s.invented.length)],
+  ];
+  const w = Math.max(...lines.map(([k]) => k.length));
+  const row = (d) => `  ${d.id}  ${d.item}: before ${d.before}, expected ${d.expected}, tool ${d.got}${d.source ? ` (source ${d.source})` : ''}`;
+  return [
+    'Answer merge cases (evals/merge_cases.csv, offline rules only)',
+    ...lines.map(([k, v]) => `  ${k.padEnd(w)}  ${v}`),
+    ...(s.wrongUpgrades.length ? ['Wrong upgrades:', ...s.wrongUpgrades.map(row)] : []),
+    ...(s.disagreements.length ? ['Disagreements:', ...s.disagreements.map(row)] : []),
+    ...s.invented.map((x) => `  ${x.id}  ${x.item}: quote not found in its source`),
+    ...s.failed.map((f) => `  ${f.id}  FAILED: ${f.error}`),
+  ].join('\n');
+}
+
+/** @returns {Promise<{skipped: true, text: string} | {skipped: false, text: string, summary: object}>} */
+export async function mergeReport(file = MERGE_CASES) {
+  const rows = loadMergeRows(file);
+  if (!rows) return { skipped: true, text: MERGE_MISSING_NOTE };
+  const summary = summarizeMerge(await runMergeRows(rows));
+  return { skipped: false, text: renderMergeConsole(summary), summary };
+}
+
 async function main() {
   try {
     process.loadEnvFile(ENV_FILE);
@@ -359,15 +469,15 @@ async function main() {
   const set = (values.set ?? 'all').trim().toLowerCase();
   if (!SETS.includes(set)) throw new Error(`Unknown set "${set}". Use ${SETS.join(', ')}.`);
 
-  const main = set === 'types' ? [] : loadRows();
-  const types = set === 'main' ? [] : loadTypeRows();
+  const main = set === 'types' || set === 'merge' ? [] : loadRows();
+  const types = set === 'main' || set === 'merge' ? [] : loadTypeRows();
   let wanted = null;
   if (values.ids !== undefined) {
     wanted = new Set(values.ids.split(',').map((x) => x.trim().toUpperCase()).filter(Boolean));
     const unknown = [...wanted].filter((id) => ![...main, ...types].some((r) => r.id.toUpperCase() === id));
     if (unknown.length) throw new Error(`Not in the test set: ${unknown.join(', ')}.`);
   }
-  if (!pick(main, wanted).length && !pick(types, wanted).length) throw new Error('No requests to run.');
+  if (set !== 'merge' && !pick(main, wanted).length && !pick(types, wanted).length) throw new Error('No requests to run.');
   const { model } = pickExtractor(provider);
 
   const report = await runSet({ label: 'evals/testset.csv', all: main, wanted, provider, model, pin: true });
@@ -388,6 +498,12 @@ async function main() {
     const { file, skipped } = saveLatest(typeReport, types.length, EVALS, { name: 'LATEST_RESULTS_TYPES', render: renderTypesMarkdown });
     console.log(skipped ? `${path.basename(file)} not updated: ${skipped}.` : `Wrote ${path.relative(process.cwd(), file)}`);
     if (failedRun(typeReport.summary)) process.exitCode = 1;
+  }
+
+  if (set === 'all' || set === 'merge') {
+    const merge = await mergeReport();
+    console.log(`\n${merge.text}`);
+    if (!merge.skipped && (merge.summary.wrongUpgrades.length || merge.summary.invented.length || merge.summary.failed.length)) process.exitCode = 1;
   }
 }
 

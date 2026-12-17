@@ -3,7 +3,7 @@
 //
 // draft = {
 //   rows:      [{key, label, original, text}]          original = the client's quote; null for an added point
-//   questions: [{id, rank, sendFirst, original, text, include}]
+//   questions: [{id, itemId, rank, sendFirst, original, text, include}]
 //   added:     number of points added so far (for unique keys)
 // }
 
@@ -17,11 +17,49 @@ export function createDraft(shownItems, questions) {
   return {
     rows: (shownItems ?? [])
       .filter((it) => it.status === 'confirmed' && it.quote)
-      .map((it) => ({ key: `item-${it.id}`, label: it.label || it.id, original: it.quote, text: it.quote })),
-    questions: (questions ?? []).map((q) => ({
-      id: q.id, rank: q.rank, sendFirst: q.sendFirst, original: q.text, text: q.text, include: q.sendFirst,
-    })),
+      .map(rowFor),
+    questions: (questions ?? []).map(newQuestion),
     added: 0,
+  };
+}
+
+function newQuestion(q) {
+  return { id: q.id, itemId: q.itemId, rank: q.rank, sendFirst: q.sendFirst, original: q.text, text: q.text, include: q.sendFirst };
+}
+
+const rowFor = (it) => ({ key: `item-${it.id}`, label: it.label || it.id, original: it.quote, text: it.quote });
+
+/**
+ * The draft after an answer merge or a conflict choice, keeping the user's edits.
+ * - rows: existing rows stay (an untouched row follows its item's new quote); each item in `changedIds` that is now
+ *   confirmed and has no row gets one. A row the user removed comes back only if its item changed.
+ * - questions: rebuilt from `questions`; a question keeps the user's text and tick when the same item still asks
+ *   the same original question.
+ * @param {object} draft
+ * @param {object[]} shownItems  from displayItems()
+ * @param {object[]} questions   from buildQuestions()
+ * @param {string[]} changedIds  items the merge or the choice changed
+ */
+export function mergeDraft(draft, shownItems, questions, changedIds) {
+  const byId = new Map((shownItems ?? []).map((it) => [it.id, it]));
+  const rows = draft.rows.map((r) => {
+    const it = r.original === null ? null : byId.get(r.key.replace(/^item-/, ''));
+    if (!it || it.status !== 'confirmed' || !it.quote || it.quote === r.original) return r;
+    return { ...r, original: it.quote, text: r.text === r.original ? it.quote : r.text };
+  });
+  const keys = new Set(rows.map((r) => r.key));
+  for (const id of changedIds ?? []) {
+    const it = byId.get(id);
+    if (it?.status === 'confirmed' && it.quote && !keys.has(`item-${id}`)) rows.push(rowFor(it));
+  }
+  const old = draft.questions;
+  return {
+    ...draft,
+    rows,
+    questions: (questions ?? []).map((q) => {
+      const prev = old.find((p) => p.itemId === q.itemId && p.original === q.text);
+      return prev ? { ...newQuestion(q), text: prev.text, include: prev.include } : newQuestion(q);
+    }),
   };
 }
 

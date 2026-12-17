@@ -7,7 +7,8 @@ import { STATUS } from '../lib/status.js';
  *        provider = who labelled this result: 'fake' is the offline rules, anything else is a model
  */
 export default function ItemCard({ item, provider, canShow, onShow }) {
-  const { id, label, status, quote, reason, ladder = [], warning } = item;
+  const { id, label, status, quote, reason, ladder = [], warning, source, replyIndex, conflict } = item;
+  const fromReply = source === 'reply' && Number.isInteger(replyIndex);
   const quoted = (status === 'confirmed' || status === 'unclear') && typeof quote === 'string' && quote.length > 0;
   const headingId = `item-${id}-label`;
 
@@ -22,9 +23,20 @@ export default function ItemCard({ item, provider, canShow, onShow }) {
 
       {quoted && (
         <figure className="mt-3">
-          <figcaption className="text-xs font-medium uppercase tracking-wide text-slate-600">Client's words</figcaption>
+          <figcaption className="text-xs font-medium uppercase tracking-wide text-slate-600">
+            {fromReply ? `Client's words, from reply ${replyIndex + 1}` : "Client's words"}
+          </figcaption>
           <blockquote className={`mt-1 border-l-4 pl-3 text-slate-900 ${STATUS[status].quote}`}>“{quote}”</blockquote>
         </figure>
+      )}
+
+      {quoted && conflict?.quote && (
+        <p className="mt-3 flex gap-2 rounded-md bg-amber-50 p-2 text-sm text-amber-900">
+          <Icon name="warning" className="mt-0.75" />
+          <span>
+            <span className="font-medium">Conflict:</span> {`reply ${conflict.replyIndex + 1} says “${conflict.quote}”. Pick one under What changed.`}
+          </span>
+        </p>
       )}
 
       {status === 'unverified' && warning && (

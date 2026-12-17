@@ -1,4 +1,4 @@
-// Local server: /api/analyze and /api/health through the same handlers Vercel runs, and every other GET
+// Local server: /api/analyze, /api/merge and /api/health through the same handlers Vercel runs, and every other GET
 // served from web/dist (the `npm run build` output), with index.html as the fallback for unknown paths.
 
 import http from 'node:http';
@@ -7,6 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import analyzeHandlerDefault from '../api/analyze.js';
 import healthHandlerDefault from '../api/health.js';
+import mergeHandlerDefault from '../api/merge.js';
 import { getExtractor } from '../lib/extract/index.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -93,11 +94,12 @@ function serveStatic(req, res, urlPath, distDir) {
 }
 
 /**
- * @param {{analyzeHandler?: Function, healthHandler?: Function, distDir?: string}} [opts]
+ * @param {{analyzeHandler?: Function, mergeHandler?: Function, healthHandler?: Function, distDir?: string}} [opts]
  *        Handlers are injectable for tests; the defaults are the api/ files.
  */
 export function createServer({
   analyzeHandler = analyzeHandlerDefault,
+  mergeHandler = mergeHandlerDefault,
   healthHandler = healthHandlerDefault,
   distDir = DIST_DIR,
 } = {}) {
@@ -106,6 +108,7 @@ export function createServer({
     const urlPath = String(req.url ?? '/').split('?')[0].split('#')[0] || '/';
     try {
       if (urlPath === '/api/analyze') return await analyzeHandler(req, res);
+      if (urlPath === '/api/merge') return await mergeHandler(req, res);
       if (urlPath === '/api/health') return await healthHandler(req, res);
       if (urlPath === '/api' || urlPath.startsWith('/api/')) return sendJson(res, 404, { error: 'Not found.' });
       return serveStatic(req, res, urlPath, distDir);

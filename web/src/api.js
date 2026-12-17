@@ -45,6 +45,36 @@ export async function analyzeRequest(text, { signal, projectType = null } = {}) 
   return body;
 }
 
+const MERGE_FALLBACK_ERROR = 'Could not merge the reply. Please try again.';
+
+/**
+ * POST /api/merge: fold the client's reply into the brief (task P3).
+ * @param {{requestText: string, projectType: string, items: object[], reply: string, earlierReplies: string[]}} body
+ * @param {{signal?: AbortSignal}} [opts]
+ * @returns {Promise<object>} the 200 response body
+ */
+export async function mergeReplyRequest(body, { signal } = {}) {
+  let res;
+  try {
+    res = await fetch('/api/merge', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal,
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') throw err;
+    throw new Error(NETWORK_ERROR);
+  }
+  const out = await readJson(res);
+  if (!res.ok) {
+    const msg = typeof out?.error === 'string' && out.error.trim() ? out.error : res.status === 429 ? fallbackFor(429) : MERGE_FALLBACK_ERROR;
+    throw new Error(msg);
+  }
+  if (!out || typeof out !== 'object' || !Array.isArray(out.items)) throw new Error(MERGE_FALLBACK_ERROR);
+  return out;
+}
+
 /** @returns {Promise<{ok: boolean, provider: string, model: string, offline: boolean} | null>} */
 export async function fetchHealth({ signal } = {}) {
   try {

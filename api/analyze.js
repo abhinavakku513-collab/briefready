@@ -8,18 +8,15 @@ import { SchemaError, parseProjectType } from '../lib/schema.js';
 import { ProviderError } from '../lib/extract/errors.js';
 import { getExtractor as defaultGetExtractor } from '../lib/extract/index.js';
 import { createRateLimiter, clientKey } from '../lib/rateLimit.js';
+import { send, readJsonBody } from '../lib/http.js';
 
-export const MAX_BODY_BYTES = 100 * 1024;
-// A body this far over the limit is not drained any more: the connection is dropped.
-const HARD_BODY_BYTES = 1024 * 1024;
-
+export { MAX_BODY_BYTES } from '../lib/http.js';
 export const RATE_LIMIT_ERROR = 'Too many requests from your connection. Please wait a few minutes and try again.';
 export const MODEL_FAILED_NOTE = 'The model service failed, so this result uses offline rule-based mode.';
 export const DAILY_CAP_NOTE = 'The daily model limit has been reached, so this result uses offline rule-based mode.';
 export const ANALYSIS_FAILED_ERROR = 'The analysis failed. Please try again.';
 export const GENERIC_ERROR = 'Something went wrong.';
 const BAD_JSON_ERROR = 'The request body must be JSON like {"text": "..."}.';
-const TOO_LARGE_ERROR = 'The request body is too large. The limit is 100 KB.';
 
 const isOffline = (ex) => ex?.name === 'fake';
 
@@ -27,63 +24,6 @@ const isOffline = (ex) => ex?.name === 'fake';
 function envInt(name, def, min = 0) {
   const n = Number.parseInt(String(process.env[name] ?? '').trim(), 10);
   return Number.isFinite(n) && n >= min ? n : def;
-}
-
-function send(res, status, body) {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.setHeader('Cache-Control', 'no-store');
-  res.end(JSON.stringify(body));
-}
-
-/** Read the raw body from the stream. Over the limit it keeps draining (so the client gets the 413). */
-function readStream(req) {
-  // Already read by the host (Vercel, when req.body has no parsed value): 'end' would never fire again.
-  if (req.readableEnded) return Promise.resolve({ raw: '' });
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let size = 0;
-    req.on('data', (chunk) => {
-      size += chunk.length;
-      if (size > HARD_BODY_BYTES) {
-        req.destroy();
-        resolve({ tooLarge: true, aborted: true });
-      } else if (size <= MAX_BODY_BYTES) chunks.push(chunk);
-    });
-    req.on('end', () => resolve(size > MAX_BODY_BYTES ? { tooLarge: true } : { raw: Buffer.concat(chunks).toString('utf8') }));
-    req.on('error', reject);
-  });
-}
-
-/** @returns {Promise<{value: unknown} | {status: number, error: string, aborted?: boolean}>} */
-async function readJsonBody(req) {
-  let body;
-  try {
-    body = req.body; // Vercel's lazy parser throws here on invalid JSON
-  } catch {
-    return { status: 400, error: BAD_JSON_ERROR };
-  }
-  if (body === undefined) {
-    if (Number(req.headers?.['content-length']) > HARD_BODY_BYTES) return { status: 413, error: TOO_LARGE_ERROR };
-    const r = await readStream(req);
-    if (r.tooLarge) return { status: 413, error: TOO_LARGE_ERROR, aborted: r.aborted };
-    body = r.raw;
-  }
-  if (body === null) return { value: {} };
-  if (Buffer.isBuffer(body)) body = body.toString('utf8');
-  if (typeof body === 'string') {
-    if (Buffer.byteLength(body) > MAX_BODY_BYTES) return { status: 413, error: TOO_LARGE_ERROR };
-    try {
-      return { value: JSON.parse(body) };
-    } catch {
-      return { status: 400, error: BAD_JSON_ERROR };
-    }
-  }
-  if (typeof body === 'object') {
-    if (Buffer.byteLength(JSON.stringify(body)) > MAX_BODY_BYTES) return { status: 413, error: TOO_LARGE_ERROR };
-    return { value: body };
-  }
-  return { status: 400, error: BAD_JSON_ERROR };
 }
 
 /**
@@ -136,7 +76,7 @@ export function createAnalyzeHandler({
         res.setHeader('Retry-After', String(rl.retryAfterSec));
         return reply(429, { error: RATE_LIMIT_ERROR });
       }
-      const body = await readJsonBody(req);
+      const body = await readJsonBody(req, BAD_JSON_ERROR);
       if ('error' in body) {
         if (body.aborted) { status = body.status; return undefined; } // connection already dropped
         return reply(body.status, { error: body.error });

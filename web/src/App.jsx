@@ -10,10 +10,12 @@ import ProjectTypePicker from './components/ProjectTypePicker.jsx';
 import ItemList from './components/ItemList.jsx';
 import BriefEditor from './components/BriefEditor.jsx';
 import QuestionsPanel from './components/QuestionsPanel.jsx';
+import MergeStep, { MERGING_TEXT, WhatChanged } from './components/MergeStep.jsx';
 import Footer from './components/Footer.jsx';
 import Icon from './components/Icon.jsx';
-import { analyzeRequest, fetchHealth } from './api.js';
-import { createDraft, toEdits } from './lib/briefEdits.js';
+import { analyzeRequest, fetchHealth, mergeReplyRequest } from './api.js';
+import { createDraft, mergeDraft, toEdits } from './lib/briefEdits.js';
+import { resolveConflict } from './lib/replies.js';
 import { buildSegments } from './lib/segments.js';
 import { buildMarks, countByStatus, displayItems } from './lib/items.js';
 import { readiness as computeReadiness } from '../../lib/readiness.js';
@@ -29,19 +31,26 @@ function announce(counts, warnings) {
   return [summary, ...warnings.map((w) => `Warning: ${w}`)].join('. ');
 }
 
-/** Everything the results screen shows, derived once from the API response. */
-function useResultView(result) {
+function announceMerge(out) {
+  if (out.message) return out.message;
+  const parts = [`${out.changes.length} ${out.changes.length === 1 ? 'point' : 'points'} updated from the reply`];
+  if (out.conflicts.length) parts.push(`${out.conflicts.length} ${out.conflicts.length === 1 ? 'conflict' : 'conflicts'} to settle`);
+  return parts.join(', ');
+}
+
+/** Everything the results screen shows, derived once from the API response and the merged replies. */
+function useResultView(result, replies) {
   return useMemo(() => {
     if (!result) return null;
     const requestText = String(result.requestText ?? '');
-    const items = displayItems(requestText, result.items);
+    const items = displayItems(requestText, result.items, replies);
     const segments = buildSegments(requestText, buildMarks(items, result.vagueTerms));
     const locatableIds = new Set(segments.map((s) => s.item?.itemId).filter(Boolean));
     // Recomputed from the displayed items with the shared lib function, so the score always matches the
     // cards (it equals the server's figure unless the browser downgraded a quote).
     const readiness = computeReadiness(items);
     return { requestText, items, segments, locatableIds, readiness, counts: countByStatus(items) };
-  }, [result]);
+  }, [result, replies]);
 }
 
 function LoadingPanel() {
@@ -73,6 +82,12 @@ export default function App() {
   const [flashItemId, setFlashItemId] = useState(null);
   const [liveMessage, setLiveMessage] = useState('');
   const [health, setHealth] = useState(null); // null until /api/health answers
+  // Answer merge (task P3): the client replies merged so far, the reply being typed, and the last merge outcome.
+  const [replies, setReplies] = useState([]);
+  const [replyText, setReplyText] = useState('');
+  const [merging, setMerging] = useState(false);
+  const [mergeError, setMergeError] = useState('');
+  const [mergeOutcome, setMergeOutcome] = useState(null); // {changes, conflicts, message, warnings}
 
   const lastSubmitted = useRef('');
   const lastType = useRef(null); // the dropdown choice of the last run, so Retry repeats it
@@ -80,12 +95,15 @@ export default function App() {
   const flashTimer = useRef(null);
   const reviewHeading = useRef(null);
   const errorHeading = useRef(null);
+  const mergeAbort = useRef(null);
+  const changesHeading = useRef(null);
 
-  const view = useResultView(result);
+  const view = useResultView(result, replies);
 
   useEffect(
     () => () => {
       abortRef.current?.abort();
+      mergeAbort.current?.abort();
       clearTimeout(flashTimer.current);
     },
     [],
@@ -106,6 +124,10 @@ export default function App() {
     if (status === 'error') focusAndScrollTo(errorHeading.current);
   }, [status]);
 
+  useEffect(() => {
+    if (mergeOutcome) changesHeading.current?.focus({ preventScroll: true });
+  }, [mergeOutcome]);
+
   // projectType: null = let the server detect it (a new paste); a type = the user's choice in the dropdown.
   const run = useCallback(async (input, projectType = null) => {
     // The disabled button stops most double submits; this also stops two that arrive before React re-renders.
@@ -114,6 +136,10 @@ export default function App() {
     abortRef.current = ac;
     lastSubmitted.current = input;
     lastType.current = projectType;
+    mergeAbort.current?.abort();
+    setReplies([]);
+    setMergeOutcome(null);
+    setMergeError('');
     setStatus('loading');
     setError('');
     setLiveMessage(LOADING_TEXT);
@@ -150,7 +176,48 @@ export default function App() {
   }, []);
 
   const getMarkdown = () =>
-    buildBriefMarkdown({ requestText: view.requestText, items: view.items, readiness: view.readiness, edits: toEdits(draft) });
+    buildBriefMarkdown({ requestText: view.requestText, replies, items: view.items, readiness: view.readiness, edits: toEdits(draft) });
+
+  /** New items in place of the old ones: rebuild the shown items, the draft (keeping edits) and the questions. */
+  function applyItems(items, nextReplies, changedIds) {
+    const shown = displayItems(result.requestText, items, nextReplies);
+    setResult((r) => ({ ...r, items }));
+    setDraft((d) => mergeDraft(d, shown, buildQuestions(shown, getChecklist(result.projectType)), changedIds));
+  }
+
+  async function mergeReply() {
+    if (mergeAbort.current || !result) return;
+    const ac = new AbortController();
+    mergeAbort.current = ac;
+    setMerging(true);
+    setMergeError('');
+    setLiveMessage(MERGING_TEXT);
+    try {
+      const out = await mergeReplyRequest({
+        requestText: result.requestText, projectType: result.projectType, items: result.items, reply: replyText, earlierReplies: replies,
+      }, { signal: ac.signal });
+      if (ac.signal.aborted) return;
+      const nextReplies = [...replies, replyText];
+      setReplies(nextReplies);
+      applyItems(out.items, nextReplies, [...out.changes.map((c) => c.id), ...out.conflicts.map((c) => c.id)]);
+      setReplyText('');
+      setMergeOutcome({ changes: out.changes, conflicts: out.conflicts, message: out.message, warnings: out.warnings ?? [] });
+      setLiveMessage(announceMerge(out));
+    } catch (err) {
+      if (err?.name === 'AbortError' || ac.signal.aborted) return;
+      setMergeError(err?.message || 'Could not merge the reply. Please try again.');
+      setLiveMessage('');
+    } finally {
+      mergeAbort.current = null;
+      setMerging(false);
+    }
+  }
+
+  function settleConflict(id, choice) {
+    applyItems(resolveConflict(result.items, id, choice), replies, [id]);
+    setMergeOutcome((o) => o && { ...o, conflicts: o.conflicts.filter((c) => c.id !== id) });
+    setLiveMessage(choice === 'reply' ? 'Updated to the value in the reply.' : 'Kept the original value.');
+  }
 
   // Back to Step 1. The text and the current results stay until the next analysis.
   function newRequest() {
@@ -215,6 +282,32 @@ export default function App() {
               onEdit={setDraft}
               getMarkdown={getMarkdown}
             />
+            <MergeStep
+              reply={replyText}
+              onReplyChange={setReplyText}
+              onMerge={mergeReply}
+              loading={merging}
+              replyCount={replies.length}
+              error={mergeError}
+            >
+              {mergeOutcome && (
+                <>
+                  {mergeOutcome.warnings.length > 0 && (
+                    <div className="mt-4">
+                      <Warnings warnings={mergeOutcome.warnings} />
+                    </div>
+                  )}
+                  <WhatChanged
+                    changes={mergeOutcome.changes}
+                    // Only conflicts still open on the shown items (a choice, or a failed check, closes them).
+                    conflicts={mergeOutcome.conflicts.filter((c) => view.items.some((it) => it.id === c.id && it.conflict))}
+                    message={mergeOutcome.message}
+                    onResolve={settleConflict}
+                    headingRef={changesHeading}
+                  />
+                </>
+              )}
+            </MergeStep>
             <QuestionsPanel draft={draft} onEdit={setDraft} />
 
             <p className="hidden print:block">
