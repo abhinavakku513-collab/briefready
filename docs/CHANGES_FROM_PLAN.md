@@ -283,3 +283,15 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
 7. **T22's deliverable is right status, wrong job.** It was marked confirmed from the quote "website", but the job is CRM
    hosting. The score counts it as an agreement because it compares statuses only. The report prints a note about it for
    as long as a run gives that status and quote.
+
+## Round 3: Round 2 bug fixes
+
+1. **"with" is no longer a scope keyword.** On its own it made concrete features Unclear ("Menu with prices"). The offline labeller now treats a plain list (3+ consecutive short lines that are not sentences)
+   as named features: the Features / Scope item is Confirmed with one verbatim line as the quote, or Unclear if a line
+   holds a vague scope word ("Some photos"). A feature list with no "website" or "site" still gets the generic
+   checklist, so the item is "Scope / features" until type scoring (improvement 2) lands.
+2. **Approver matches approval words only:** approve, approves, approved, approval, sign off, sign-off, signs off,
+   final say, decides, decision maker. "feedback", "review", "owner", "manager", "director", "boss", "decide" and
+   "decision" were removed. The model-facing hint no longer says "gives feedback".
+3. **Dictation without the Web Speech API** shows a disabled Dictate button and "Voice input isn't supported in this
+   browser. Try Chrome or Safari." (replaces the earlier note with no button).

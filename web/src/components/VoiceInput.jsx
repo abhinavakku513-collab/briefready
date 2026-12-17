@@ -7,6 +7,7 @@ const LANGUAGES = [
   ['en-GB', 'English (UK)'],
 ];
 const LIMIT_MESSAGE = 'Stopped listening: the request is over the word limit.';
+export const UNSUPPORTED_MESSAGE = "Voice input isn't supported in this browser. Try Chrome or Safari.";
 
 /**
  * "Dictate" button for the request box. It only adds text to the box; the analysis works on that text as usual.
@@ -92,7 +93,24 @@ export default function VoiceInput({ text, onTextChange, loading, overLimit }) {
     setListening(false);
   }
 
-  if (!Recognition) return <p className="mt-1 text-sm text-slate-600">Voice input works in desktop Chrome. On a phone, use your keyboard's microphone button.</p>;
+  // No Web Speech API (for example Firefox): show the button disabled with a reason, never a button that does nothing.
+  if (!Recognition) {
+    return (
+      <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <button
+          type="button"
+          disabled
+          aria-describedby="voice-unsupported"
+          className="cursor-not-allowed rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 opacity-60"
+        >
+          Dictate
+        </button>
+        <p id="voice-unsupported" className="text-sm text-slate-700">
+          {UNSUPPORTED_MESSAGE}
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-1">

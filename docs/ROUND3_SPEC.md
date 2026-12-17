@@ -6,8 +6,8 @@ This file describes the three improvements promised in Round 2 (section 18) and 
 
 | Bug | Fix | Done when |
 |---|---|---|
-| "with" makes concrete features Unclear ("Menu with photo representation") | "with" is not a vague word on its own | A plain feature list marks those features Confirmed |
-| "feedback" matches the approver item | Approver matches only approval words ("approve", "approval", "sign off", "final say", "decides", "decision maker") | "Feedback QR code" never fills approver |
+| "with" makes concrete features Unclear ("Menu with prices") | "with" is not a vague word on its own | A plain feature list marks those features Confirmed |
+| "feedback" matches the approver item | Approver matches only approval words ("approve", "approval", "sign off", "final say", "decides", "decision maker") | "Customer feedback form" never fills approver |
 | "website" anywhere picks the website checklist | Replaced by type scoring (improvement 2) | A CRM-hosting request gets the generic checklist |
 | Voice dictation gives no message in unsupported browsers | If the Web Speech API is missing, the button is disabled with "Voice input isn't supported in this browser. Try Chrome or Safari." | Firefox shows the message instead of a dead button |
 

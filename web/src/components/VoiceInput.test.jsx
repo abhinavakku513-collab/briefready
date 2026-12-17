@@ -8,7 +8,7 @@ const document = installMiniDom();
 const { createRoot } = await import('react-dom/client');
 
 const HINT = 'Check the text before analysing: speech recognition can mishear words.';
-const UNSUPPORTED = "Voice input works in desktop Chrome. On a phone, use your keyboard's microphone button.";
+const UNSUPPORTED = "Voice input isn't supported in this browser. Try Chrome or Safari.";
 
 let sessions;
 class MockRecognition {
@@ -69,12 +69,17 @@ afterEach(() => {
 });
 
 describe('VoiceInput', () => {
-  it('without SpeechRecognition shows the note and no button, and the rest still works', () => {
+  it('without SpeechRecognition shows a disabled Dictate button and the message, and the rest still works', () => {
     delete window.SpeechRecognition;
     open('Build a site');
-    expect(page.button('Dictate')).toBeUndefined();
+    const button = page.button('Dictate');
+    expect(button).toBeDefined();
+    expect(button.hasAttribute('disabled')).toBe(true);
     expect(page.all('select')).toHaveLength(0);
     expect(page.textContent).toContain(UNSUPPORTED);
+    press('Dictate'); // does nothing: no session, box unchanged
+    expect(sessions).toHaveLength(0);
+    expect(box()).toBe('Build a site');
     press('Analyse request');
     expect(submitted).toEqual(['Build a site']);
   });
