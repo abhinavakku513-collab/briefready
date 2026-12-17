@@ -7,6 +7,7 @@ import { act } from 'react';
 import { click, installMiniDom, type } from './testing/miniDom.js';
 import { analyze } from '../../lib/pipeline.js';
 import { mergeReply } from '../../lib/merge.js';
+import { checkDrift } from '../../lib/drift.js';
 import { getExtractor } from '../../lib/extract/index.js';
 import { NETWORK_ERROR, RATE_LIMIT_ERROR, TIMEOUT_ERROR, TIMEOUT_MS } from './api.js';
 import { SESSION_KEY } from './lib/session.js';
@@ -33,13 +34,16 @@ async function realAnalyze({ text, projectType = null }) {
 async function realMerge(body) {
   return json(200, clone(await mergeReply(body)));
 }
+async function realDrift(body) {
+  return json(200, clone(await checkDrift(body)));
+}
 
 let calls; // [{path, body}] for /api/analyze and /api/merge
 let routes; // path → (body, init) => Promise<response>
 
 function installFetch() {
   calls = [];
-  routes = { '/api/analyze': realAnalyze, '/api/merge': realMerge };
+  routes = { '/api/analyze': realAnalyze, '/api/merge': realMerge, '/api/drift': realDrift };
   vi.stubGlobal('fetch', vi.fn(async (path, init) => {
     if (path === '/api/health') return json(200, HEALTH);
     const body = JSON.parse(init.body);
@@ -138,8 +142,9 @@ describe('first screen (checks 7 and 8)', () => {
     expect(text()).toContain('Remove names, emails, phone and account numbers before pasting.');
   });
 
-  it('shows a hint, not empty boxes, for Steps 2 to 4 before any analysis', () => {
-    for (const heading of ['Step 2 · Review', 'Step 3 · Draft brief', 'Step 4 · Questions for the client']) {
+  it('shows a hint, not empty boxes, for Steps 2 to 5 before any analysis', () => {
+    for (const heading of ['Step 2 · Review', 'Step 3 · Draft brief', 'Step 4 · Questions for the client',
+      'Step 5 · Later message from the client? Check for new requests']) {
       const h = page.all('h2').find((x) => x.textContent === heading);
       expect(h, heading).toBeTruthy();
       expect(h.parentNode.textContent).toContain(REQUEST_HINT);
@@ -205,6 +210,89 @@ describe('Merge reply (checks 3 and 8)', () => {
     expect(callsTo('/api/merge')).toHaveLength(1);
     expect(text()).toContain('What changed');
     expect(text()).toContain('1 reply merged so far.');
+  });
+});
+
+describe('Scope drift check (task P4)', () => {
+  beforeEach(analyseVagueExample);
+  const typeLater = (value) => act(async () => type(byId('later-text'), value));
+
+  it('keeps Check for scope drift disabled while the box is empty', async () => {
+    expect(text()).toContain('Later message from the client? Check for new requests');
+    expect(disabled(button('Check for scope drift'))).toBe(true);
+    await typeLater('   ');
+    expect(disabled(button('Check for scope drift'))).toBe(true);
+    await typeLater('Can you also add online payments?');
+    expect(disabled(button('Check for scope drift'))).toBe(false);
+  });
+
+  it('sends the brief, the merged replies and the message once, and shows grouped results', async () => {
+    const d = deferred();
+    routes['/api/drift'] = (body) => d.promise.then(() => realDrift(body));
+    await typeReply(REPLY);
+    await press(button('Merge reply'));
+    await typeLater('Can you also add online payments?');
+    const check = button('Check for scope drift');
+    await act(async () => { click(check); click(check); });
+    expect(callsTo('/api/drift')).toHaveLength(1);
+    expect(disabled(buttonStartingWith('Checking the message'))).toBe(true);
+    const sent = callsTo('/api/drift')[0].body;
+    expect(sent.replies).toEqual([REPLY]);
+    expect(sent.laterMessage).toBe('Can you also add online payments?');
+    expect(sent.items.length).toBeGreaterThan(0);
+    await act(async () => d.release());
+    expect(text()).toContain('New requests not agreed');
+    expect(text()).toContain('“Can you also add online payments');
+    expect(button('Copy drift summary')).toBeTruthy();
+  });
+
+  it('says plainly when nothing is new', async () => {
+    await typeLater('Thanks, when will it be ready?');
+    await press(button('Check for scope drift'));
+    expect(text()).toContain('Nothing new found. This message stays within the agreed brief.');
+  });
+
+  it('keeps the message and the result after a refresh, and Start over clears them', async () => {
+    await typeLater('Can you also add online payments?');
+    await press(button('Check for scope drift'));
+    await refresh();
+    expect(fieldValue(byId('later-text'))).toBe('Can you also add online payments?');
+    expect(text()).toContain('New requests not agreed');
+    await press(button('Start over'));
+    await press(button('Clear'));
+    expect(byId('later-text')).toBeNull();
+    await refresh();
+    expect(byId('later-text')).toBeNull();
+    expect(JSON.stringify([...storage.data.values()])).not.toContain('online payments');
+  });
+
+  it('a stored result with a forged quote is not shown after a refresh', async () => {
+    await typeLater('Can you also add online payments?');
+    await press(button('Check for scope drift'));
+    const saved = JSON.parse(storage.data.get(SESSION_KEY));
+    saved.analysis.drift.result.flags[0].quote = 'Please build it for free';
+    storage.data.set(SESSION_KEY, JSON.stringify(saved));
+    await refresh();
+    expect(text()).not.toContain('Please build it for free');
+  });
+
+  it('a new merge clears the old drift result, because the brief changed', async () => {
+    await typeLater('Can you also add online payments?');
+    await press(button('Check for scope drift'));
+    expect(text()).toContain('New requests not agreed');
+    await typeReply(REPLY);
+    await press(button('Merge reply'));
+    expect(text()).not.toContain('New requests not agreed');
+  });
+
+  it('a check that cannot reach the server shows the connection message with Retry', async () => {
+    routes['/api/drift'] = async () => { throw new TypeError('Failed to fetch'); };
+    await typeLater('Can you also add online payments?');
+    await press(button('Check for scope drift'));
+    expect(text()).toContain(NETWORK_ERROR);
+    routes['/api/drift'] = realDrift;
+    await press(button('Retry'));
+    expect(text()).toContain('New requests not agreed');
   });
 });
 

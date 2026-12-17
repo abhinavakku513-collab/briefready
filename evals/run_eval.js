@@ -1,7 +1,10 @@
 // Evaluation runner: the hand-labelled test sets vs the tool (docs/TESTING.md §1, Round 1 §10, Round 3 spec).
-//   node evals/run_eval.js [--provider fake|anthropic] [--set all|main|types|merge] [--ids T01,A03]
+//   node evals/run_eval.js [--provider fake|anthropic] [--set all|main|types|merge|drift] [--ids T01,A03]
 // --set main = evals/testset.csv, types = evals/testset_types.csv (project types, reported per type),
-// merge = evals/merge_cases.csv (answer merge, always offline; skipped with a message if the file is missing), all = all three.
+// merge = evals/merge_cases.csv (answer merge, always offline; skipped with a message if the file is missing),
+// drift = the scope drift check, always offline, on two files: evals/drift_pairs_dev.csv (development set, rules tuned
+// on it) and evals/drift_pairs.csv (held-out set, labelled by hand); each is skipped with a message if missing.
+// all = all four.
 // --provider defaults to LLM_PROVIDER from .env, then fake. anthropic makes real, billed API calls.
 // Writes evals/runs/<timestamp>_<provider>.json (git-ignored, has request text) and, for a run over the whole
 // test set, evals/LATEST_RESULTS_<provider>.md or evals/LATEST_RESULTS_TYPES_<provider>.md (committed). The console and that file show ids, counts and vague
@@ -15,16 +18,23 @@ import { analyze } from '../lib/pipeline.js';
 import { getExtractor } from '../lib/extract/index.js';
 import { parseCsvObjects } from './csv.js';
 import { scoreRow, summarize, summarizeByType, toEvalRows, toTypeEvalRows } from './metrics.js';
-import { PROJECT_TYPE_LABELS } from '../lib/checklists.js';
+import { PROJECT_TYPE_LABELS, PROJECT_TYPES } from '../lib/checklists.js';
 import { mergeReply, statusRank } from '../lib/merge.js';
 import { verifyQuote } from '../lib/verifier.js';
+import { normalize } from '../lib/normalize.js';
+import { checkDrift } from '../lib/drift.js';
 
 const EVALS = path.dirname(fileURLToPath(import.meta.url));
 const ENV_FILE = path.join(EVALS, '..', '.env');
 const TESTSET = path.join(EVALS, 'testset.csv');
 const TESTSET_TYPES = path.join(EVALS, 'testset_types.csv');
 const MERGE_CASES = path.join(EVALS, 'merge_cases.csv');
-const SETS = ['all', 'main', 'types', 'merge'];
+// The development set is what the rules were tuned on; the held-out set is labelled by hand without looking at them.
+export const DRIFT_SETS = {
+  dev: { file: path.join(EVALS, 'drift_pairs_dev.csv'), name: 'drift_pairs_dev.csv', label: 'development set (rules tuned on it)' },
+  heldout: { file: path.join(EVALS, 'drift_pairs.csv'), name: 'drift_pairs.csv', label: 'held-out set, labelled by hand' },
+};
+const SETS = ['all', 'main', 'types', 'merge', 'drift'];
 const RUNS_DIR = path.join(EVALS, 'runs');
 const PROVIDERS = ['fake', 'anthropic'];
 const TARGET_REQUESTS = 20; // docs/TESTING.md §1
@@ -458,6 +468,149 @@ export async function mergeReport(file = MERGE_CASES) {
   return { skipped: false, text: renderMergeConsole(summary), summary };
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Scope drift pairs (evals/drift_pairs_dev.csv and evals/drift_pairs.csv, task P4). One row = one expected flag:
+//   id, type, agreed_request, later_message, expected_flag_type, expected_quote
+// Rows with the same id are one pair (same request and message). expected_flag_type: new_request | changed_value |
+// removed | already_covered, or "none" for a pair with no drift (one row, blank quote). "removed" matches only a
+// changed_value of the kind removed; "changed_value" matches any changed_value (a new value, removed, was_excluded). expected_quote: a part of the later
+// message the flag should quote; a tool flag matches when one quote contains the other (after normalising).
+// type: the checklist (website, ...); blank = detect. The agreed brief is the offline analysis of agreed_request.
+// Always offline: the drift check never calls a model.
+// ---------------------------------------------------------------------------------------------------------------
+export const DRIFT_COLUMNS = ['id', 'type', 'agreed_request', 'later_message', 'expected_flag_type', 'expected_quote'];
+export const DRIFT_EXPECTED_TYPES = ['new_request', 'changed_value', 'removed', 'already_covered', 'none'];
+const driftMissingNote = ({ name, label }) => `evals/${name} not found, so the ${label}, was skipped. `
+  + `Add it with the columns ${DRIFT_COLUMNS.join(', ')} to run it.`;
+const DRIFT_TYPES = new Set(['new_request', 'changed_value', 'removed']);
+/** Does a tool flag satisfy an expected flag type? */
+const flagIs = (f, type) => (type === 'removed' ? f.type === 'changed_value' && f.change === 'removed' : f.type === type);
+const isDriftFlag = (f) => f.type === 'new_request' || f.type === 'changed_value';
+
+/** @returns {{id: string, type: string, agreedRequest: string, laterMessage: string, expected: {type: string, quote: string}[]}[] | null} */
+export function loadDriftRows(file = DRIFT_SETS.dev.file) {
+  if (!fs.existsSync(file)) return null;
+  const base = path.basename(file);
+  const records = parseCsvObjects(fs.readFileSync(file, 'utf8'));
+  const header = records.length ? Object.keys(records[0]) : DRIFT_COLUMNS;
+  const missing = DRIFT_COLUMNS.filter((c) => !header.includes(c));
+  if (missing.length) throw new Error(`${base} is missing the columns: ${missing.join(', ')}.`);
+  const pairs = new Map();
+  for (const r of records) {
+    const row = Object.fromEntries(DRIFT_COLUMNS.map((c) => [c, String(r[c] ?? '').trim()]));
+    const expectedType = row.expected_flag_type.toLowerCase();
+    if (!DRIFT_EXPECTED_TYPES.includes(expectedType)) {
+      throw new Error(`${base} row ${row.id}: expected_flag_type must be one of ${DRIFT_EXPECTED_TYPES.join(', ')}.`);
+    }
+    if (!pairs.has(row.id)) {
+      pairs.set(row.id, { id: row.id, type: row.type, agreedRequest: row.agreed_request, laterMessage: String(r.later_message ?? ''), expected: [] });
+    }
+    const pair = pairs.get(row.id);
+    if (pair.agreedRequest !== row.agreed_request || pair.laterMessage.trim() !== row.later_message) {
+      throw new Error(`${base} rows with id ${row.id} must share agreed_request and later_message.`);
+    }
+    if (expectedType !== 'none') pair.expected.push({ type: expectedType, quote: row.expected_quote });
+  }
+  return [...pairs.values()];
+}
+
+const sameQuote = (toolQuote, expected) => {
+  if (!expected) return true;
+  const a = normalize(toolQuote).trim();
+  const b = normalize(expected).trim();
+  return a.includes(b) || b.includes(a);
+};
+
+/** Analyse the agreed request, check the later message, and record the flags. One failure does not stop the rest. */
+export async function runDriftPairs(pairs) {
+  const runs = [];
+  for (const pair of pairs) {
+    const run = { pair };
+    try {
+      if (pair.type && !PROJECT_TYPES.includes(pair.type)) throw new Error(`unknown type "${pair.type}"`);
+      const brief = await analyze(pair.agreedRequest, { extractor: pickExtractor('fake', {}), ...(pair.type ? { projectType: pair.type } : {}) });
+      const out = await checkDrift({
+        requestText: pair.agreedRequest, projectType: brief.projectType, items: brief.items, replies: [], laterMessage: pair.laterMessage,
+      });
+      run.flags = out.flags.map((f) => ({ type: f.type, change: f.change, quote: f.quote, span: f.span }));
+      // Must stay empty: every flag quote is an exact slice of the later message and passes the verifier.
+      run.quotesNotFound = out.flags.filter((f) => pair.laterMessage.slice(f.span.start, f.span.end) !== f.quote
+        || !verifyQuote(pair.laterMessage, f.quote).ok).length;
+    } catch (err) {
+      run.error = `${err.name}: ${err.message}`;
+    }
+    runs.push(run);
+  }
+  return runs;
+}
+
+export function summarizeDrift(runs) {
+  const scored = runs.filter((r) => !r.error);
+  const found = (r, e) => r.flags.some((f) => flagIs(f, e.type) && sameQuote(f.quote, e.quote));
+  const expectedDrift = scored.flatMap((r) => r.pair.expected.filter((e) => DRIFT_TYPES.has(e.type)).map((e) => ({ r, e })));
+  const expectedCovered = scored.flatMap((r) => r.pair.expected.filter((e) => e.type === 'already_covered').map((e) => ({ r, e })));
+  const falseFlags = scored.flatMap((r) => r.flags
+    .filter((f) => isDriftFlag(f) && !r.pair.expected.some((e) => flagIs(f, e.type) && sameQuote(f.quote, e.quote)))
+    .map((f) => ({ id: r.pair.id, type: f.change === 'removed' ? 'removed' : f.type })));
+  const noDrift = scored.filter((r) => !r.pair.expected.some((e) => DRIFT_TYPES.has(e.type)));
+  return {
+    pairs: runs.length,
+    scored: scored.length,
+    recall: { n: expectedDrift.filter(({ r, e }) => found(r, e)).length, of: expectedDrift.length },
+    missed: expectedDrift.filter(({ r, e }) => !found(r, e)).map(({ r, e }) => ({
+      id: r.pair.id,
+      type: e.type,
+      got: (() => {
+        const f = r.flags.find((x) => !flagIs(x, e.type) && sameQuote(x.quote, e.quote));
+        if (!f) return 'nothing';
+        return f.type === 'changed_value' && f.change !== 'value' ? `changed_value (${f.change})` : f.type;
+      })(),
+    })),
+    falseFlags,
+    falseAlarmPairs: { n: noDrift.filter((r) => r.flags.some(isDriftFlag)).length, of: noDrift.length },
+    covered: { n: expectedCovered.filter(({ r, e }) => found(r, e)).length, of: expectedCovered.length },
+    quotesNotFound: scored.filter((r) => r.quotesNotFound).map((r) => ({ id: r.pair.id, count: r.quotesNotFound })),
+    failed: runs.filter((r) => r.error).map((r) => ({ id: r.pair.id, error: r.error })),
+  };
+}
+
+/** Ids, flag types and counts only: never request or message text (CLAUDE.md rule 6). */
+export function renderDriftConsole(s, title = 'Scope drift pairs (offline rules only)') {
+  const lines = [
+    ['Pairs', `${s.scored}/${s.pairs} scored${s.failed.length ? ` (failed: ${s.failed.map((f) => f.id).join(', ')})` : ''}`],
+    ['Drift found (recall)', share(s.recall)],
+    ['False flags', String(s.falseFlags.length)],
+    ['No-drift pairs with a false alarm', share(s.falseAlarmPairs)],
+    ['Already-in-brief points recognised', share(s.covered)],
+    ['Flag quotes not in the later message (must be 0)', String(s.quotesNotFound.reduce((n, q) => n + q.count, 0))],
+  ];
+  const w = Math.max(...lines.map(([k]) => k.length));
+  return [
+    title,
+    ...lines.map(([k, v]) => `  ${k.padEnd(w)}  ${v}`),
+    ...(s.missed.length ? ['Missed:', ...s.missed.map((m) => `  ${m.id}  expected ${m.type}, tool gave ${m.got}`)] : []),
+    ...(s.falseFlags.length ? ['False flags:', ...s.falseFlags.map((f) => `  ${f.id}  ${f.type}`)] : []),
+    ...s.quotesNotFound.map((q) => `  ${q.id}  ${q.count} flag quote(s) not found in the later message`),
+    ...s.failed.map((f) => `  ${f.id}  FAILED: ${f.error}`),
+  ].join('\n');
+}
+
+/**
+ * @param {{file: string, name: string, label: string}} set  one of DRIFT_SETS
+ * @returns {Promise<{skipped: true, text: string} | {skipped: false, text: string, summary: object}>}
+ */
+export async function driftReport(set = DRIFT_SETS.dev) {
+  const pairs = loadDriftRows(set.file);
+  if (!pairs) return { skipped: true, text: driftMissingNote(set) };
+  const summary = summarizeDrift(await runDriftPairs(pairs));
+  return { skipped: false, text: renderDriftConsole(summary, `Scope drift, ${set.label}: evals/${set.name} (offline rules only)`), summary };
+}
+
+/** Both drift sets, development first; a missing file is skipped with a message. */
+export async function driftReports(sets = DRIFT_SETS) {
+  return [await driftReport(sets.dev), await driftReport(sets.heldout)];
+}
+
 async function main() {
   try {
     process.loadEnvFile(ENV_FILE);
@@ -469,15 +622,15 @@ async function main() {
   const set = (values.set ?? 'all').trim().toLowerCase();
   if (!SETS.includes(set)) throw new Error(`Unknown set "${set}". Use ${SETS.join(', ')}.`);
 
-  const main = set === 'types' || set === 'merge' ? [] : loadRows();
-  const types = set === 'main' || set === 'merge' ? [] : loadTypeRows();
+  const main = set === 'all' || set === 'main' ? loadRows() : [];
+  const types = set === 'all' || set === 'types' ? loadTypeRows() : [];
   let wanted = null;
   if (values.ids !== undefined) {
     wanted = new Set(values.ids.split(',').map((x) => x.trim().toUpperCase()).filter(Boolean));
     const unknown = [...wanted].filter((id) => ![...main, ...types].some((r) => r.id.toUpperCase() === id));
     if (unknown.length) throw new Error(`Not in the test set: ${unknown.join(', ')}.`);
   }
-  if (set !== 'merge' && !pick(main, wanted).length && !pick(types, wanted).length) throw new Error('No requests to run.');
+  if (!['merge', 'drift'].includes(set) && !pick(main, wanted).length && !pick(types, wanted).length) throw new Error('No requests to run.');
   const { model } = pickExtractor(provider);
 
   const report = await runSet({ label: 'evals/testset.csv', all: main, wanted, provider, model, pin: true });
@@ -504,6 +657,13 @@ async function main() {
     const merge = await mergeReport();
     console.log(`\n${merge.text}`);
     if (!merge.skipped && (merge.summary.wrongUpgrades.length || merge.summary.invented.length || merge.summary.failed.length)) process.exitCode = 1;
+  }
+
+  if (set === 'all' || set === 'drift') {
+    for (const drift of await driftReports()) {
+      console.log(`\n${drift.text}`);
+      if (!drift.skipped && (drift.summary.quotesNotFound.length || drift.summary.failed.length)) process.exitCode = 1;
+    }
   }
 }
 

@@ -8,6 +8,7 @@ export const RATE_LIMIT_ERROR = 'Too many requests. Wait about 10 minutes and tr
 export const TIMEOUT_MS = 15_000;
 const FALLBACK_ERROR = 'Could not analyse the request. Please try again.';
 const MERGE_FALLBACK_ERROR = 'Could not merge the reply. Please try again.';
+export const DRIFT_FALLBACK_ERROR = 'Could not check the message. Please try again.';
 const TOO_LARGE_ERROR = 'The request is too large. Paste the client request only, without quoted replies.';
 const MAX_SERVER_MESSAGE = 300;
 
@@ -110,6 +111,19 @@ export async function mergeReplyRequest(payload, { signal, timeoutMs } = {}) {
   const { ok, status, body } = await postJson('/api/merge', payload, { signal, timeoutMs });
   if (!ok) throw errorFor(status, body, MERGE_FALLBACK_ERROR);
   if (!body || typeof body !== 'object' || !Array.isArray(body.items)) throw new ApiError(MERGE_FALLBACK_ERROR, 'response');
+  return body;
+}
+
+/**
+ * POST /api/drift: compare a later client message with the agreed brief (task P4). Read-only on the server.
+ * @param {{requestText: string, projectType: string, items: object[], replies: string[], laterMessage: string}} payload
+ * @param {{signal?: AbortSignal, timeoutMs?: number}} [opts]
+ * @returns {Promise<{flags: object[], warnings: string[], message: string|null}>} the 200 response body
+ */
+export async function driftCheckRequest(payload, { signal, timeoutMs } = {}) {
+  const { ok, status, body } = await postJson('/api/drift', payload, { signal, timeoutMs });
+  if (!ok) throw errorFor(status, body, DRIFT_FALLBACK_ERROR);
+  if (!body || typeof body !== 'object' || !Array.isArray(body.flags)) throw new ApiError(DRIFT_FALLBACK_ERROR, 'response');
   return body;
 }
 

@@ -11,11 +11,12 @@ import ItemList from './components/ItemList.jsx';
 import BriefEditor from './components/BriefEditor.jsx';
 import QuestionsPanel from './components/QuestionsPanel.jsx';
 import MergeStep, { MERGING_TEXT, WhatChanged } from './components/MergeStep.jsx';
+import DriftStep, { CHECKING_TEXT, DriftResults } from './components/DriftStep.jsx';
 import Footer from './components/Footer.jsx';
 import Icon from './components/Icon.jsx';
 import StartOver from './components/StartOver.jsx';
 import EmptySteps from './components/EmptySteps.jsx';
-import { ApiError, analyzeRequest, fetchHealth, mergeReplyRequest } from './api.js';
+import { ApiError, analyzeRequest, driftCheckRequest, fetchHealth, mergeReplyRequest } from './api.js';
 import { clearSession, loadSession, saveSession } from './lib/session.js';
 import { createDraft, mergeDraft, toEdits } from './lib/briefEdits.js';
 import { resolveConflict } from './lib/replies.js';
@@ -25,10 +26,12 @@ import { readiness as computeReadiness } from '../../lib/readiness.js';
 import { COVERAGE_NOTE, buildBriefMarkdown } from '../../lib/brief.js';
 import { buildQuestions } from '../../lib/questions.js';
 import { getChecklist } from '../../lib/checklists.js';
+import { NO_DRIFT_MESSAGE, checkFlags, groupFlags } from '../../lib/driftReport.js';
 
 const FLASH_MS = 1600;
 const ANALYSE_FAILED = 'Could not analyse the request. Please try again.';
 const MERGE_FAILED = 'Could not merge the reply. Please try again.';
+const DRIFT_FAILED = 'Could not check the message. Please try again.';
 
 /** Only an ApiError carries a message written for people; anything else (a bug) gets the plain fallback. */
 const plainError = (err, fallback) => (err instanceof ApiError ? err.message : fallback);
@@ -39,6 +42,27 @@ function announce(counts, warnings) {
   const base = `Analysis ready: ${counts.confirmed} confirmed, ${counts.unclear} unclear, ${counts.missing} missing`;
   const summary = counts.unverified ? `${base}, ${counts.unverified} unverified` : base;
   return [summary, ...warnings.map((w) => `Warning: ${w}`)].join('. ');
+}
+
+function announceDrift(flags) {
+  const { newRequests, changedValues } = groupFlags(flags);
+  if (!newRequests.length && !changedValues.length) return NO_DRIFT_MESSAGE;
+  return `${newRequests.length} new ${newRequests.length === 1 ? 'request' : 'requests'}, `
+    + `${changedValues.length} changed ${changedValues.length === 1 ? 'value' : 'values'}`;
+}
+
+/**
+ * The last drift check as shown: every quote re-checked against the texts in this tab (a result restored from
+ * sessionStorage is not trusted), and the "nothing new" message worked out from what is left.
+ */
+function useDriftView(drift, result, replies) {
+  return useMemo(() => {
+    if (!drift || !result) return null;
+    const flags = checkFlags(drift.result.flags, { laterMessage: drift.laterMessage, requestText: result.requestText, replies });
+    const { newRequests, changedValues } = groupFlags(flags);
+    const message = newRequests.length || changedValues.length ? null : NO_DRIFT_MESSAGE;
+    return { flags, message, warnings: drift.result.warnings ?? [] };
+  }, [drift, result, replies]);
 }
 
 function announceMerge(out) {
@@ -101,12 +125,21 @@ export default function App() {
   const [merging, setMerging] = useState(false);
   const [mergeError, setMergeError] = useState(null); // {message, retryable} | null
   const [mergeOutcome, setMergeOutcome] = useState(null); // {changes, conflicts, message, warnings}
+  // Scope drift check (task P4): the later message being typed, and the last check ({laterMessage, result}).
+  const [laterText, setLaterText] = useState(saved?.laterText ?? '');
+  const [drift, setDrift] = useState(saved?.analysis?.drift ?? null);
+  const [checking, setChecking] = useState(false);
+  const [driftError, setDriftError] = useState(null); // {message, retryable} | null
+  const [driftFocus, setDriftFocus] = useState(0); // bumped after a check, so focus moves to the result (not on restore)
 
   // The text and dropdown choice of the last run, so Retry and the project-type picker repeat them. After a refresh
   // they come from the restored result: its own request text, and its type only if the user had chosen it.
   const lastSubmitted = useRef(saved?.analysis?.result.requestText ?? '');
   const lastType = useRef(saved?.analysis?.result.detection?.overridden ? saved.analysis.result.projectType : null);
   const lastMergeReply = useRef(''); // the reply text of the last merge, so Retry re-sends exactly that
+  const lastLater = useRef(''); // the message of the last drift check, so Retry re-sends exactly that
+  const driftAbort = useRef(null);
+  const driftHeading = useRef(null);
   const abortRef = useRef(null); // set while a request is running
   const flashTimer = useRef(null);
   const reviewHeading = useRef(null);
@@ -116,16 +149,18 @@ export default function App() {
   const restored = useRef(Boolean(saved?.analysis)); // a restored page must not grab focus or scroll on load
 
   const view = useResultView(result, replies);
+  const driftView = useDriftView(drift, result, replies);
 
   // Save on every change. Failures are ignored inside saveSession: without storage the app works, it just forgets.
   useEffect(() => {
-    saveSession({ text, replyText, analysis: result && draft ? { result, draft, replies } : null });
-  }, [text, replyText, result, draft, replies]);
+    saveSession({ text, replyText, laterText, analysis: result && draft ? { result, draft, replies, drift } : null });
+  }, [text, replyText, laterText, result, draft, replies, drift]);
 
   useEffect(
     () => () => {
       abortRef.current?.abort();
       mergeAbort.current?.abort();
+      driftAbort.current?.abort();
       clearTimeout(flashTimer.current);
     },
     [],
@@ -154,6 +189,19 @@ export default function App() {
     if (mergeOutcome) changesHeading.current?.focus({ preventScroll: true });
   }, [mergeOutcome]);
 
+  useEffect(() => {
+    if (driftFocus) driftHeading.current?.focus({ preventScroll: true });
+  }, [driftFocus]);
+
+  /** The brief changed (new analysis, merge, settled conflict): an old drift result no longer matches it. */
+  const forgetDrift = useCallback(() => {
+    driftAbort.current?.abort();
+    driftAbort.current = null;
+    setChecking(false);
+    setDrift(null);
+    setDriftError(null);
+  }, []);
+
   // projectType: null = let the server detect it (a new paste); a type = the user's choice in the dropdown.
   const run = useCallback(async (input, projectType = null) => {
     // The disabled button stops most double submits; this also stops two that arrive before React re-renders.
@@ -163,6 +211,7 @@ export default function App() {
     lastSubmitted.current = input;
     lastType.current = projectType;
     mergeAbort.current?.abort();
+    forgetDrift();
     setReplies([]);
     setMergeOutcome(null);
     setMergeError(null);
@@ -190,7 +239,7 @@ export default function App() {
     } finally {
       if (abortRef.current === ac) abortRef.current = null;
     }
-  }, []);
+  }, [forgetDrift]);
 
   const showInRequest = useCallback((itemId) => {
     const el = document.getElementById(`span-${itemId}`);
@@ -227,6 +276,7 @@ export default function App() {
       }, { signal: ac.signal });
       if (ac.signal.aborted) return;
       const nextReplies = [...replies, reply];
+      forgetDrift();
       setReplies(nextReplies);
       applyItems(out.items, nextReplies, [...out.changes.map((c) => c.id), ...out.conflicts.map((c) => c.id)]);
       setReplyText('');
@@ -245,12 +295,44 @@ export default function App() {
     }
   }
 
+  /** @param {string} message  the text to check: the box, or for Retry the message that failed */
+  async function checkLaterMessage(message = laterText) {
+    if (driftAbort.current || !result) return;
+    const ac = new AbortController();
+    driftAbort.current = ac;
+    lastLater.current = message;
+    setChecking(true);
+    setDriftError(null);
+    setLiveMessage(CHECKING_TEXT);
+    try {
+      const out = await driftCheckRequest({
+        requestText: result.requestText, projectType: result.projectType, items: result.items, replies, laterMessage: message,
+      }, { signal: ac.signal });
+      if (ac.signal.aborted) return;
+      setDrift({ laterMessage: message, result: { flags: out.flags, warnings: out.warnings ?? [], message: out.message ?? null } });
+      setDriftFocus((n) => n + 1);
+      setLiveMessage(announceDrift(checkFlags(out.flags, { laterMessage: message, requestText: result.requestText, replies })));
+    } catch (err) {
+      if (err?.name === 'AbortError' || ac.signal.aborted) return;
+      setDriftError({ message: plainError(err, DRIFT_FAILED), retryable: canRetry(err) });
+      setLiveMessage('');
+    } finally {
+      if (driftAbort.current === ac) {
+        driftAbort.current = null;
+        setChecking(false);
+      }
+    }
+  }
+
   /** Start over (after the confirm step): stop anything running, forget everything, and go back to an empty Step 1. */
   function startOver() {
     abortRef.current?.abort();
     abortRef.current = null;
     mergeAbort.current?.abort();
     mergeAbort.current = null;
+    forgetDrift();
+    lastLater.current = '';
+    setLaterText('');
     lastSubmitted.current = '';
     lastType.current = null;
     lastMergeReply.current = '';
@@ -271,6 +353,7 @@ export default function App() {
   }
 
   function settleConflict(id, choice) {
+    forgetDrift();
     applyItems(resolveConflict(result.items, id, choice), replies, [id]);
     setMergeOutcome((o) => o && { ...o, conflicts: o.conflicts.filter((c) => c.id !== id) });
     setLiveMessage(choice === 'reply' ? 'Updated to the value in the reply.' : 'Kept the original value.');
@@ -378,6 +461,23 @@ export default function App() {
               )}
             </MergeStep>
             <QuestionsPanel draft={draft} onEdit={setDraft} />
+            <DriftStep
+              message={laterText}
+              onMessageChange={setLaterText}
+              onCheck={checkLaterMessage}
+              loading={checking}
+              error={driftError?.message}
+              onRetry={driftError?.retryable ? () => checkLaterMessage(lastLater.current) : undefined}
+            >
+              {driftView && (
+                <DriftResults
+                  flags={driftView.flags}
+                  message={driftView.message}
+                  warnings={driftView.warnings}
+                  headingRef={driftHeading}
+                />
+              )}
+            </DriftStep>
 
             <p className="hidden print:block">
               Readiness: {view.readiness.percent}% ({view.readiness.arithmetic}). {COVERAGE_NOTE}

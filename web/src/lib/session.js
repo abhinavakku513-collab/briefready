@@ -6,6 +6,7 @@
 // edited storage cannot make the page show words as the client's that the client did not write.
 
 import { PROJECT_TYPES } from '../../../lib/checklists.js';
+import { FLAG_TYPES } from '../../../lib/driftReport.js';
 
 export const SESSION_KEY = 'briefready.session';
 const VERSION = 1;
@@ -32,14 +33,24 @@ function validDraft(d) {
     && d.questions.every(isObject) && Number.isInteger(d.added);
 }
 
-/** The analysis part, or null when any piece is missing or the wrong shape. */
+/** The last scope drift check (task P4): the message it ran on and its result. Quotes are re-checked in App. */
+function readDrift(d) {
+  if (!isObject(d) || typeof d.laterMessage !== 'string' || !isObject(d.result)) return null;
+  const { flags, warnings, message } = d.result;
+  const okFlags = Array.isArray(flags) && flags.every((f) => isObject(f) && FLAG_TYPES.includes(f.type) && typeof f.quote === 'string');
+  if (!okFlags || !isStringList(warnings) || !(message === null || typeof message === 'string')) return null;
+  return { laterMessage: d.laterMessage, result: { flags, warnings, message } };
+}
+
+/** The analysis part, or null when any piece is missing or the wrong shape. A bad drift result only drops itself. */
 function readAnalysis(a) {
   if (!isObject(a) || !validResult(a.result) || !validDraft(a.draft) || !isStringList(a.replies)) return null;
-  return { result: a.result, draft: a.draft, replies: a.replies };
+  return { result: a.result, draft: a.draft, replies: a.replies, drift: readDrift(a.drift) };
 }
 
 /**
- * @typedef {{text: string, replyText: string, analysis: {result: object, draft: object, replies: string[]} | null}} Session
+ * @typedef {{text: string, replyText: string, laterText: string,
+ *   analysis: {result: object, draft: object, replies: string[], drift: {laterMessage: string, result: object} | null} | null}} Session
  */
 
 /** @returns {Session|null} what was saved in this tab, or null (nothing saved, storage blocked, or unusable data) */
@@ -52,6 +63,7 @@ export function loadSession(storage = defaultStorage()) {
     return {
       text: typeof s.text === 'string' ? s.text : '',
       replyText: typeof s.replyText === 'string' ? s.replyText : '',
+      laterText: typeof s.laterText === 'string' ? s.laterText : '',
       analysis: readAnalysis(s.analysis),
     };
   } catch {
@@ -60,10 +72,10 @@ export function loadSession(storage = defaultStorage()) {
 }
 
 /** @param {Session} state  @returns {boolean} false when it could not be saved (the app carries on) */
-export function saveSession({ text, replyText, analysis }, storage = defaultStorage()) {
+export function saveSession({ text, replyText, laterText = '', analysis }, storage = defaultStorage()) {
   try {
     if (!storage) return false;
-    storage.setItem(SESSION_KEY, JSON.stringify({ v: VERSION, text, replyText, analysis }));
+    storage.setItem(SESSION_KEY, JSON.stringify({ v: VERSION, text, replyText, laterText, analysis }));
     return true;
   } catch {
     return false;

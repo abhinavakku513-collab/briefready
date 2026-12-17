@@ -31,10 +31,24 @@ const RESULT = {
   meta: { provider: 'fake' },
 };
 const DRAFT = { rows: [{ key: 'item-pages', label: 'Pages', original: '5 pages', text: 'Five pages' }], questions: [], added: 0 };
-const STATE = { text: 'Build a site with 5 pages.', replyText: 'half typed', analysis: { result: RESULT, draft: DRAFT, replies: ['Live by May.'] } };
+const DRIFT = {
+  laterMessage: 'Can we add 3 more pages?',
+  result: {
+    flags: [{ type: 'changed_value', id: 'pages', label: 'Pages', quote: 'Can we add 3 more pages', span: { start: 0, end: 23 },
+      agreed: { quote: '5 pages', source: 'request', replyIndex: null } }],
+    warnings: [],
+    message: null,
+  },
+};
+const STATE = {
+  text: 'Build a site with 5 pages.',
+  replyText: 'half typed',
+  laterText: 'Can we add',
+  analysis: { result: RESULT, draft: DRAFT, replies: ['Live by May.'], drift: DRIFT },
+};
 
 describe('saveSession / loadSession', () => {
-  it('round-trips the request text, brief, edits, merged replies and project type', () => {
+  it('round-trips the request text, brief, edits, merged replies, project type and drift check', () => {
     const s = memoryStorage();
     expect(saveSession(STATE, s)).toBe(true);
     expect(loadSession(s)).toEqual(STATE);
@@ -49,8 +63,8 @@ describe('saveSession / loadSession', () => {
 
   it('saves text only, before any analysis', () => {
     const s = memoryStorage();
-    saveSession({ text: 'Draft', replyText: '', analysis: null }, s);
-    expect(loadSession(s)).toEqual({ text: 'Draft', replyText: '', analysis: null });
+    saveSession({ text: 'Draft', replyText: '', laterText: '', analysis: null }, s);
+    expect(loadSession(s)).toEqual({ text: 'Draft', replyText: '', laterText: '', analysis: null });
   });
 
   it('returns null when nothing is stored', () => {
@@ -109,7 +123,7 @@ describe('stored data that is not usable', () => {
   it('keeps the text but drops a result that is not the right shape', () => {
     for (const result of [null, 'x', { ...RESULT, items: 'all' }, { ...RESULT, requestText: 3 }, { ...RESULT, projectType: 'rocket' }]) {
       const out = loadSession(stored({ v: 1, text: 'Keep me', replyText: '', analysis: { result, draft: DRAFT, replies: [] } }));
-      expect(out).toEqual({ text: 'Keep me', replyText: '', analysis: null });
+      expect(out).toEqual({ text: 'Keep me', replyText: '', laterText: '', analysis: null });
     }
   });
 
@@ -124,6 +138,25 @@ describe('stored data that is not usable', () => {
   });
 
   it('treats a missing or wrong text as empty', () => {
-    expect(loadSession(stored({ v: 1, text: 42, replyText: null, analysis: null }))).toEqual({ text: '', replyText: '', analysis: null });
+    expect(loadSession(stored({ v: 1, text: 42, replyText: null, analysis: null }))).toEqual({ text: '', replyText: '', laterText: '', analysis: null });
+  });
+
+  it('reads a session saved before the drift check existed', () => {
+    const old = { v: 1, text: 'x', replyText: '', analysis: { result: RESULT, draft: DRAFT, replies: [] } };
+    expect(loadSession(stored(old))).toEqual({ text: 'x', replyText: '', laterText: '', analysis: { result: RESULT, draft: DRAFT, replies: [], drift: null } });
+  });
+
+  it('keeps the brief but drops a drift result that is not the right shape', () => {
+    for (const drift of [
+      'x',
+      { laterMessage: 3, result: DRIFT.result },
+      { laterMessage: 'x', result: { flags: 'all', warnings: [], message: null } },
+      { laterMessage: 'x', result: { flags: [{ type: 'verdict', quote: 'x' }], warnings: [], message: null } },
+      { laterMessage: 'x', result: { flags: [], warnings: [1], message: null } },
+    ]) {
+      const out = loadSession(stored({ v: 1, text: '', replyText: '', analysis: { result: RESULT, draft: DRAFT, replies: [], drift } }));
+      expect(out.analysis.result).toEqual(RESULT);
+      expect(out.analysis.drift).toBeNull();
+    }
   });
 });

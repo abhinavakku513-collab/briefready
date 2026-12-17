@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import {
-  analyzeRequest, fetchHealth, mergeReplyRequest, ApiError, NETWORK_ERROR, RATE_LIMIT_ERROR, TIMEOUT_ERROR, TIMEOUT_MS,
+  analyzeRequest, driftCheckRequest, fetchHealth, mergeReplyRequest, ApiError, NETWORK_ERROR, RATE_LIMIT_ERROR, TIMEOUT_ERROR, TIMEOUT_MS,
 } from './api.js';
 
 function jsonResponse(status, body) {
@@ -94,6 +94,7 @@ const hangingFetch = () => vi.fn((_url, init) => new Promise((_resolve, reject) 
 describe.each([
   ['analyzeRequest', () => analyzeRequest('Build a site')],
   ['mergeReplyRequest', () => mergeReplyRequest({ requestText: 'Build a site', projectType: 'website', items: [], reply: 'Yes' })],
+  ['driftCheckRequest', () => driftCheckRequest({ requestText: 'Build a site', projectType: 'website', items: [], replies: [], laterMessage: 'Add a blog' })],
 ])('%s: reliability', (_name, call) => {
   it(`stops waiting after ${TIMEOUT_MS / 1000} seconds with the timeout message`, async () => {
     vi.useFakeTimers();
@@ -125,7 +126,7 @@ describe.each([
 
   it('clears its timer when the answer comes back', async () => {
     vi.useFakeTimers();
-    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { items: [] })));
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { items: [], flags: [] })));
     await call();
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -133,9 +134,11 @@ describe.each([
   it('lets the caller abort before the timeout, as an AbortError', async () => {
     vi.stubGlobal('fetch', hangingFetch());
     const ac = new AbortController();
-    const p = (_name === 'analyzeRequest'
-      ? analyzeRequest('x', { signal: ac.signal })
-      : mergeReplyRequest({}, { signal: ac.signal })).catch((e) => e);
+    const p = ({
+      analyzeRequest: () => analyzeRequest('x', { signal: ac.signal }),
+      mergeReplyRequest: () => mergeReplyRequest({}, { signal: ac.signal }),
+      driftCheckRequest: () => driftCheckRequest({}, { signal: ac.signal }),
+    })[_name]().catch((e) => e);
     ac.abort();
     expect((await p).name).toBe('AbortError');
   });
@@ -171,7 +174,7 @@ describe.each([
   ])('a 400 carrying %s falls back to the plain message', async (_n, error) => {
     vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(400, { error })));
     const err = await call().catch((e) => e);
-    expect(err.message).toMatch(/^Could not (analyse the request|merge the reply)\. Please try again\.$/);
+    expect(err.message).toMatch(/^Could not (analyse the request|merge the reply|check the message)\. Please try again\.$/);
     expect(err.retryable).toBe(false);
   });
 
@@ -180,5 +183,27 @@ describe.each([
     const err = await call().catch((e) => e);
     expect(err.message).toBe('Paste a client request first.');
     expect(err.retryable).toBe(false);
+  });
+});
+
+describe('driftCheckRequest', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('posts to /api/drift and returns the body', async () => {
+    const fetchMock = vi.fn(async () => jsonResponse(200, { flags: [], warnings: [], message: 'Nothing new found.' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const payload = { requestText: 'Build a site', projectType: 'website', items: [], replies: [], laterMessage: 'Thanks' };
+    const out = await driftCheckRequest(payload);
+    expect(out.message).toBe('Nothing new found.');
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/drift');
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual(payload);
+  });
+
+  it('an answer without a flags list is a plain, retryable error', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse(200, { items: [] })));
+    const err = await driftCheckRequest({}).catch((e) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect(err.message).toBe('Could not check the message. Please try again.');
+    expect(err.retryable).toBe(true);
   });
 });

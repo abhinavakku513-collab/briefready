@@ -435,3 +435,101 @@ The P3 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they di
    that breaks the page.
 7. **Tap targets.** On touch screens (`pointer: coarse`) every button and select is at least 44 px tall. Desktop sizes
    are unchanged.
+
+## Round 3 task P4: scope drift check (improvement 3)
+
+The P4 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they differ, the P4 task text was followed.
+
+1. **Placement and wording.** A "Step 5 · Later message from the client? Check for new requests" section under the
+   client questions, with a "Check for scope drift" button (the spec said a "Check a later message" tab and "Possible
+   change requests"). Groups: "New requests not agreed", "Changed from what was agreed" (agreed vs now) and "Already in
+   the brief". The new-requests group says "Possible change requests. You decide what to do with them.", so the spec's
+   "never a verdict" still holds.
+2. **"Copy drift summary"** (the spec said "Copy reply to client") copies a short plain-text list for the client: new
+   requests, changes with "we agreed … (your original request / your reply N), your message says …", and already-covered
+   points. Like the client questions, it does not carry the fixed notice.
+3. **Read-only API.** `/api/drift` returns flags only, never items, questions or readiness. The brief, the draft and the
+   questions do not change after a check.
+4. **What counts as agreed.** Confirmed and unclear items whose quote passes `verifyQuote` in its own source (request or
+   reply N). Missing and unverified items are not agreed, so a message asking for one of them is a new request. A tampered
+   quote is not rejected with 400 (as in the merge): that item simply does not count as agreed, with a warning.
+5. **Unclear items count as agreed for matching.** The spec only covers Confirmed ("changed value" and "already
+   covered") and Missing ("new request"). An unclear item was raised with the client, so a message that names a
+   different value for it is shown as a changed value, and one that repeats it as already covered.
+6. **Changed values only for one-value points:** budget, deadline, page count, hosting/domain and revisions. Lists
+   (features, pages by name, menu, platforms) gain things instead, so "also an Android version" or "Stripe payments" is a
+   new request, not a changed value. Values are compared by kind: budget numbers must be 100 or more, page counts under
+   100, and "one" only counts in "one more / extra / new page". A date after deadline wording ("by next Friday") is read
+   as the deadline even without a deadline keyword; a date alone ("send the photos on Friday") is not.
+7. **"Matches nothing in the agreed brief"** is measured on words, not only on checklist items: a request clause is a
+   new request when it names a word (not a stopword, singular or plural) that is nowhere in the request or the merged
+   replies. Checklist items are too coarse on their own ("online payments" matches the agreed Features item). The
+   whole request text counts, not only the quoted parts, so a feature the client mentioned but the brief did not quote
+   is "already covered". A word the client used in a negative ("no blog please") also counts as covered.
+8. **Which lines are read** (rule d). A unit is read only if it has a request word (add, also, include, need, want,
+   would like, instead, one more, another, extra, change, switch, replace, move, push, extend, upgrade, make it, go to,
+   can/could/would/will you, can we have/get), restates the brief ("confirm", "as agreed"), names a value for an agreed
+   one-value point, or is a list line. Inside a read sentence, only clauses that ask for something or name a checklist
+   item add new words, so "thanks for the draft, can you add a blog" is flagged for the blog, not the draft.
+9. **Lists** (rule c and the spec's "search keywords" test). A list line is a bulleted line or one of 3+ short lines in a
+   row. A list line that names no checklist item, or any list whose intro line mentions keywords, search terms or tags,
+   is skipped. Each other list line is matched on its own: agreed lines are "already covered", and only a line with a new
+   word is a new request.
+10. **Injection** (rule e). Sentences that look like instructions are split at commas and semicolons and only the
+    clauses that match are skipped, so a real request in the same sentence is still read. Any flag whose own quote looks
+    like instructions is dropped in the final check. The warning text says "created no flags".
+11. **Server-side timeout.** The rules take milliseconds, but the handler stops waiting after 10 s and answers 503 ("The
+    check took too long. Please try again."), which the page shows as the connection message with Retry. The other
+    handlers rely on the 15 s browser timeout and the model client's own timeout.
+12. **Session.** `laterText` (the box) and `analysis.drift` (`{laterMessage, result}`) are added to the same
+    sessionStorage entry (still version 1; a session saved before P4 loads with no drift result). A stored result is shown
+    only after every quote is checked again in the browser. A new analysis, a merge, or a settled conflict clears the
+    result; Start over clears the box and the result.
+13. **New file `lib/driftReport.js`** holds what the page needs too (final quote check, grouping, summary text), so the
+    page does not import the offline extractor. It imports only the verifier and the injection check.
+14. **Drift eval.** `node evals/run_eval.js --set drift` (also part of `--set all`) reads `evals/drift_pairs.csv`, one row
+    per expected flag (rows with the same id are one pair; `none` = no drift). A tool flag matches when its quote and the
+    expected quote contain one another. It prints counts and ids only and writes no file. The 15 starter pairs were
+    written by Claude (no real client names) and three rules were fixed after the first run on them, so the figures are
+    a regression check, not an accuracy claim (docs/TESTING.md §5).
+15. **Known limits.** (Removals and exclusions were added in the follow-up below.) "May" is not read as a deadline month on its own (it is also a verb), as in the
+    analyser. The user's own edits to the brief rows are not part of the agreed brief; only the analysed and merged items
+    are.
+
+## Round 3 task P4 follow-up: removals, exclusions, information lines, eval sets
+
+1. **Removals are a kind of changed value**, not a fourth flag type: `changed_value` with `change: "removed"` (the
+   other kinds are `"value"`, a different value, and `"was_excluded"`). This keeps the three groups on screen and the
+   API's three types; the page shows "Removed" under "Changed from what was agreed", with "Agreed:" and "Now:". Older
+   results without `change` are read as `"value"`.
+2. **What counts as dropping something:** don't/do not/doesn't/won't/will not/no longer/not + want/need/require, not
+   interested in, no need for, get rid of, leave out, take out, forget about, exclude, remove, drop, cancel, skip,
+   without, and "no" followed by a word ("No, …" is not). The dropped thing is up to 4 words after the phrase, ending at
+   punctuation, "but", "because", "instead", "for now", or "and" before a new request. Values (numbers, months) and very
+   general words (website, site, page, app, version) are never the dropped thing, so "no later than March 3" and "we
+   don't need a new website" are not removals.
+3. **The agreed quote of a removal is the sentence that named the item** in the request or a reply (a verbatim slice,
+   checked like every quote), not a checklist item's quote. Dropping something that was never agreed gives no flag.
+   After a removal the rest of the sentence is still read, so "we don't need online booking and please add a gallery"
+   gives a removal and a new request.
+4. **Exclusions in the agreed texts.** The same phrases found in the request or a merged reply mark words as excluded.
+   Words used only inside an exclusion are not agreed. Asking for one later is `changed_value` with `change:
+   "was_excluded"`, quoting the exclusion sentence ("Previously excluded, now asked for"; "Excluded:" and "Now:" on
+   screen). It is never "already covered" and never a new request. Saying "still no blog, as agreed" again is
+   "already covered".
+5. **The client giving information** ("I'll send …", "we will share …", "attaching …", "attached", "enclosed", "here
+   is/are …", "please find …", "I have uploaded …") is dropped clause by clause before anything else is read, so it
+   creates no flag; a request in another clause of the same sentence is still read. Correction to the P4 report: the
+   "I'll send the photos on Friday" test did not fail at the end of P4 (949/949 passed); the report said it did by
+   mistake. The new rule makes the case independent of whether the deadline was agreed.
+6. **Eval sets.** `evals/drift_pairs.csv` was renamed `evals/drift_pairs_dev.csv` ("development set (rules tuned on
+   it)"). `evals/drift_pairs.csv` is now the held-out set ("held-out set, labelled by hand"); it has not been written,
+   so the eval skips it with a message. Both are run by `--set drift` and `--set all`. A new expected type `removed`
+   matches only removals.
+7. **Step 5 in the hint shown before an analysis.** The empty-state list now has "Step 5 · Later message from the
+   client? Check for new requests" with a one-line description and the same "Paste a request above" hint.
+8. **Known limits** (each checked against the rules). A sentence that drops two items ("we don't need booking or
+   payments") gives one removal flag, quoting the agreed sentence that names most of them, not one flag per item. An
+   exclusion is matched on whole words, so after "No blog please" a later "blog-style news page" is shown as a new
+   request, not as previously excluded (still flagged, but in the other group). An offer of information joined to a
+   wish with no request word ("we'll send the menu and a price list page would be nice") gives no flag.

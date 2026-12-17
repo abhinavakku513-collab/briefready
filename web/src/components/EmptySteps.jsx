@@ -4,9 +4,14 @@ const STEPS = [
   { id: 'review', title: 'Step 2 · Review', what: 'What the client confirmed, left unclear or did not mention, with their words highlighted.' },
   { id: 'brief', title: 'Step 3 · Draft brief', what: 'A brief you can edit, copy, download or print.' },
   { id: 'questions', title: 'Step 4 · Questions for the client', what: 'Questions to send back, most important first.' },
+  {
+    id: 'drift',
+    title: 'Step 5 · Later message from the client? Check for new requests',
+    what: 'Paste a later message to see what goes beyond the agreed brief: new requests, changed or removed points.',
+  },
 ];
 
-/** Steps 2 to 4 before any analysis: what each one will hold, and how to get there. No empty boxes. */
+/** Steps 2 to 5 before any analysis: what each one will hold, and how to get there. No empty boxes. */
 export default function EmptySteps() {
   return (
     <div className="space-y-3">
