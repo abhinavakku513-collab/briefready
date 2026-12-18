@@ -26,6 +26,7 @@ import { readiness as computeReadiness } from '../../lib/readiness.js';
 import { COVERAGE_NOTE, buildBriefMarkdown } from '../../lib/brief.js';
 import { buildQuestions } from '../../lib/questions.js';
 import { getChecklist } from '../../lib/checklists.js';
+import { NOT_A_REQUEST_ERROR } from '../../lib/clientRequest.js';
 import { NO_DRIFT_MESSAGE, checkFlags, groupFlags } from '../../lib/driftReport.js';
 
 const FLASH_MS = 1600;
@@ -111,7 +112,7 @@ export default function App() {
   // Round 3 P5: what this tab saved before a refresh (lib/session.js). Read once; null when there is none.
   const [saved] = useState(() => loadSession());
   const [text, setText] = useState(saved?.text ?? '');
-  const [status, setStatus] = useState(saved?.analysis ? 'results' : 'empty'); // empty | loading | results | error
+  const [status, setStatus] = useState(saved?.analysis ? 'results' : 'empty'); // empty | loading | results | error | hint (not a client request)
   const [result, setResult] = useState(saved?.analysis?.result ?? null);
   const [draft, setDraft] = useState(saved?.analysis?.draft ?? null); // the user's edits (lib/briefEdits.js)
   const [error, setError] = useState('');
@@ -183,6 +184,12 @@ export default function App() {
     }
     if (status === 'results') focusAndScrollTo(reviewHeading.current);
     if (status === 'error') focusAndScrollTo(errorHeading.current);
+    if (status === 'hint') {
+      // Selected, so pasting the client's message replaces the old text.
+      const box = document.getElementById('request-text');
+      box?.focus();
+      box?.select?.();
+    }
   }, [status]);
 
   useEffect(() => {
@@ -232,6 +239,11 @@ export default function App() {
       if (err?.name === 'AbortError' || ac.signal.aborted) return;
       setResult(null);
       setDraft(null);
+      if (err instanceof ApiError && err.message === NOT_A_REQUEST_ERROR) {
+        setStatus('hint');
+        setLiveMessage(NOT_A_REQUEST_ERROR);
+        return;
+      }
       setError(plainError(err, ANALYSE_FAILED));
       setErrorRetryable(canRetry(err));
       setStatus('error');
@@ -359,6 +371,11 @@ export default function App() {
     setLiveMessage(choice === 'reply' ? 'Updated to the value in the reply.' : 'Kept the original value.');
   }
 
+  function changeText(next) {
+    setText(next);
+    if (status === 'hint') setStatus('empty'); // the hint was about the old text
+  }
+
   // Back to Step 1. The text and the current results stay until the next analysis.
   function newRequest() {
     document.getElementById('request-text')?.focus({ preventScroll: true });
@@ -375,10 +392,16 @@ export default function App() {
         <div className={status === 'results' ? 'print:hidden' : undefined}>
           <PasteStep
             text={text}
-            onTextChange={setText}
+            onTextChange={changeText}
             onSubmit={() => run(text)}
             loading={status === 'loading'}
           />
+          {status === 'hint' && (
+            <p id="not-a-request-hint" className="mt-3 flex gap-2 rounded-xl border border-sky-200 bg-sky-50 p-4 text-sky-950">
+              <Icon name="info" className="mt-1" />
+              <span>{NOT_A_REQUEST_ERROR}</span>
+            </p>
+          )}
           {(text.trim() || result) && (
             <div className="mt-3 flex justify-end print:hidden">
               <StartOver onClear={startOver} />
@@ -395,7 +418,7 @@ export default function App() {
             headingRef={errorHeading}
           />
         )}
-        {(status === 'empty' || status === 'error') && <EmptySteps />}
+        {['empty', 'error', 'hint'].includes(status) && <EmptySteps />}
 
         {status === 'results' && view && draft && (
           <>

@@ -9,6 +9,7 @@ import { analyze } from '../../lib/pipeline.js';
 import { mergeReply } from '../../lib/merge.js';
 import { checkDrift } from '../../lib/drift.js';
 import { getExtractor } from '../../lib/extract/index.js';
+import { NOT_A_REQUEST_ERROR } from '../../lib/clientRequest.js';
 import { NETWORK_ERROR, RATE_LIMIT_ERROR, TIMEOUT_ERROR, TIMEOUT_MS } from './api.js';
 import { SESSION_KEY } from './lib/session.js';
 
@@ -293,6 +294,36 @@ describe('Scope drift check (task P4)', () => {
     routes['/api/drift'] = realDrift;
     await press(button('Retry'));
     expect(text()).toContain('New requests not agreed');
+  });
+});
+
+describe('text that is not a client request', () => {
+  const PITCH = 'I noticed your studio has no site. I can build a website for your studio. See my portfolio.';
+  beforeEach(() => {
+    routes['/api/analyze'] = async (body) => (body.text === PITCH ? json(400, { error: NOT_A_REQUEST_ERROR }) : realAnalyze(body));
+  });
+
+  it('shows only the hint, keeps the text and focuses the box, then a pasted client message works', async () => {
+    await act(async () => type(byId('request-text'), PITCH));
+    await press(button('Analyse request'));
+    expect(byId('not-a-request-hint').textContent).toBe(NOT_A_REQUEST_ERROR);
+    expect(text()).not.toContain('could not be analysed');
+    expect(button('Retry')).toBeUndefined();
+    expect(fieldValue(byId('request-text'))).toBe(PITCH);
+    expect(document.activeElement).toBe(byId('request-text'));
+
+    await act(async () => type(byId('request-text'), 'Need a website for our studio with 5 pages.'));
+    expect(byId('not-a-request-hint')).toBeNull();
+    await press(button('Analyse request'));
+    expect(byId('review-heading')).not.toBeNull();
+  });
+
+  it('any other rejected input keeps the error panel', async () => {
+    routes['/api/analyze'] = async () => json(400, { error: 'The request must be plain text.' });
+    await act(async () => type(byId('request-text'), PITCH));
+    await press(button('Analyse request'));
+    expect(text()).toContain('The request could not be analysed');
+    expect(byId('not-a-request-hint')).toBeNull();
   });
 });
 

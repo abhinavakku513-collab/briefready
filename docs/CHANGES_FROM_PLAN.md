@@ -533,3 +533,20 @@ The P4 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they di
    exclusion is matched on whole words, so after "No blog please" a later "blog-style news page" is shown as a new
    request, not as previously excluded (still flagged, but in the other group). An offer of information joined to a
    wish with no request word ("we'll send the menu and a price list page would be nice") gives no flag.
+
+## Fixes after the first held-out run (18 Dec 2026)
+
+Results before the fixes: `evals/RESULTS_SURVEY_fake_before_fixes.md`. The failing cases (M02, M04, E01, D04) were read
+to find the causes, so those cases are no longer held out for these four rules. Unit tests use other sentences.
+
+1. **Corrections in a reply.** A sentence with a correction word ("actually", "change ... to", "sorry, I meant") is read
+   once more, only to raise conflicts: "actually" then introduces a new value instead of doubt. It never upgrades an item.
+   A bare "sorry, I meant 65k" is matched to the budget or the deadline by its kind of value, and only when the sentence
+   names nothing else. Budget and deadline are compared as amounts and as dates. Hedges and two options give no conflict.
+2. **Stalling and thanks** ("will get back to you soon", "let me check") are hidden from the reply labeller clause by
+   clause. A clause that also states a value is still read.
+3. **Not a client request.** `/api/analyze` answers 400 with "This doesn't look like a client request. Paste the client's
+   message." for a bare greeting, or a pitch: no ask by the writer and at least two selling signals, one of them about the
+   reader's business. A one-line pitch with a single signal still gets a brief, on purpose.
+4. **One quote, one kind of drift flag.** A sentence with a change and an addition is cut so that each flag quotes its own
+   part. When it cannot be cut, only `changed_value` is kept.

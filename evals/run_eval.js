@@ -28,6 +28,7 @@ import { mergeReply, statusRank } from '../lib/merge.js';
 import { verifyQuote } from '../lib/verifier.js';
 import { normalize } from '../lib/normalize.js';
 import { checkDrift } from '../lib/drift.js';
+import { NOT_A_REQUEST_ERROR } from '../lib/clientRequest.js';
 
 const EVALS = path.dirname(fileURLToPath(import.meta.url));
 const ENV_FILE = path.join(EVALS, '..', '.env');
@@ -413,18 +414,21 @@ export function summarizeSurveyRequests({ requests, edgeCases }) {
   const right = (r) => detected(r) === r.row.expectedType;
   const ratio = (list) => ({ n: list.filter(right).length, of: list.length });
   const types = PROJECT_TYPES.filter((t) => scored.some((r) => r.row.expectedType === t));
+  // Refusing an edge case is right. Refusing a real request is a mistake and stays in `failed`.
+  const refused = (r) => Boolean(r.error?.includes(NOT_A_REQUEST_ERROR));
   return {
     requests: requests.length,
     scored: scored.length,
     detection: ratio(scored),
     byType: Object.fromEntries(types.map((t) => [t, ratio(scored.filter((r) => r.row.expectedType === t))])),
     mismatches: scored.filter((r) => !right(r)).map((r) => ({ id: r.row.id, expected: r.row.expectedType, got: detected(r) })),
-    edgeCases: edgeCases.filter((r) => !r.error).map((r) => {
+    edgeCases: edgeCases.filter((r) => !r.error || refused(r)).map((r) => {
+      if (refused(r)) return { id: r.row.id, detected: 'not a client request (refused)', confirmed: [], unclear: [], inventedBrief: false };
       const having = (status) => r.result.items.filter((it) => it.status === status).map((it) => it.id);
       const [confirmed, unclear] = [having('confirmed'), having('unclear')];
       return { id: r.row.id, detected: detected(r), confirmed, unclear, inventedBrief: confirmed.length + unclear.length > 0 };
     }),
-    failed: [...requests, ...edgeCases].filter((r) => r.error).map((r) => ({ id: r.row.id, error: r.error })),
+    failed: [...requests, ...edgeCases.filter((r) => !refused(r))].filter((r) => r.error).map((r) => ({ id: r.row.id, error: r.error })),
   };
 }
 

@@ -4,6 +4,7 @@
 
 import { analyze, InputError } from '../lib/pipeline.js';
 import { checkInput, countWords } from '../lib/input.js';
+import { looksLikeClientRequest, NOT_A_REQUEST_ERROR } from '../lib/clientRequest.js';
 import { SchemaError, parseProjectType } from '../lib/schema.js';
 import { ProviderError } from '../lib/extract/errors.js';
 import { getExtractor as defaultGetExtractor } from '../lib/extract/index.js';
@@ -90,6 +91,7 @@ export function createAnalyzeHandler({
       // Check input before taking a daily-cap slot, so a rejected request never uses one.
       const input = checkInput(text, { maxWords });
       if (!input.ok) return reply(400, { error: input.error });
+      if (!looksLikeClientRequest(text)) return reply(400, { error: NOT_A_REQUEST_ERROR });
       // Optional checklist override (zod, lib/schema.js). It wins over detection.
       const chosen = parseProjectType(body.value && typeof body.value === 'object' ? body.value.projectType : undefined);
       if (!chosen.ok) return reply(400, { error: chosen.error });
