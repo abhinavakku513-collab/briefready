@@ -147,6 +147,7 @@ export default function App() {
   const reviewHeading = useRef(null);
   const errorHeading = useRef(null);
   const mergeAbort = useRef(null);
+  const mergeHeading = useRef(null);
   const changesHeading = useRef(null);
   const restored = useRef(Boolean(saved?.analysis)); // a restored page must not grab focus or scroll on load
 
@@ -195,7 +196,8 @@ export default function App() {
   }, [status]);
 
   useEffect(() => {
-    if (mergeOutcome) changesHeading.current?.focus({ preventScroll: true });
+    // The "What changed" panel is gone once nothing is left in it; the section heading takes the focus then.
+    if (mergeOutcome) (changesHeading.current ?? mergeHeading.current)?.focus({ preventScroll: true });
   }, [mergeOutcome]);
 
   useEffect(() => {
@@ -464,6 +466,7 @@ export default function App() {
               onMerge={mergeReply}
               loading={merging}
               replyCount={replies.length}
+              headingRef={mergeHeading}
               error={mergeError?.message}
               onRetry={mergeError?.retryable ? () => mergeReply(lastMergeReply.current) : undefined}
             >

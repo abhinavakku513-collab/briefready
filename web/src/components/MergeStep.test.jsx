@@ -70,6 +70,10 @@ describe('WhatChanged', () => {
     expect(t).toContain('No new answers found in this reply.');
   });
 
+  it('shows nothing, not even the heading, when there is nothing to list', () => {
+    expect(renderToStaticMarkup(<WhatChanged changes={[]} conflicts={[]} message={null} onResolve={noop} />)).toBe('');
+  });
+
   it('renders client text as text, not HTML', () => {
     const html = renderToStaticMarkup(
       <WhatChanged changes={[{ ...changes[0], quote: '<b>5</b> pages' }]} conflicts={[]} message={null} onResolve={noop} />,

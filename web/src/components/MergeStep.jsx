@@ -28,11 +28,12 @@ function Quote({ part }) {
 }
 
 /**
- * The "What changed" panel after a merge. Client text is rendered as React text only.
+ * The "What changed" panel after a merge; nothing at all when there is nothing to list. Client text is rendered as React text only.
  * @param {{changes: object[], conflicts: object[], message: string|null, onResolve: (id: string, choice: 'keep'|'reply') => void,
  *          headingRef?: object}} props
  */
 export function WhatChanged({ changes, conflicts, message, onResolve, headingRef }) {
+  if (!message && changes.length === 0 && conflicts.length === 0) return null;
   return (
     <section aria-labelledby="changes-heading" className="mt-4 rounded-lg border border-slate-200 bg-slate-50 p-4">
       <h3 id="changes-heading" ref={headingRef} tabIndex={-1} className="font-semibold text-slate-900">
@@ -94,10 +95,10 @@ export function WhatChanged({ changes, conflicts, message, onResolve, headingRef
 /**
  * Step 3b: paste the client's reply and merge it into the brief.
  * @param {{reply: string, onReplyChange: (t: string) => void, onMerge: () => void, loading: boolean, replyCount: number,
- *          maxReplies?: number, error?: string, onRetry?: () => void, children?: any}} props
+ *          maxReplies?: number, error?: string, onRetry?: () => void, headingRef?: object, children?: any}} props
  *        onRetry: shown as a Retry button with the error (timeouts and connection problems); children: What changed
  */
-export default function MergeStep({ reply, onReplyChange, onMerge, loading, replyCount, maxReplies = 10, error, onRetry, children }) {
+export default function MergeStep({ reply, onReplyChange, onMerge, loading, replyCount, maxReplies = 10, error, onRetry, headingRef, children }) {
   const full = replyCount >= maxReplies;
   const empty = reply.trim().length === 0;
   const canMerge = !loading && !full && !empty;
@@ -109,7 +110,7 @@ export default function MergeStep({ reply, onReplyChange, onMerge, loading, repl
 
   return (
     <section aria-labelledby="merge-heading" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm print:hidden">
-      <h2 id="merge-heading" className="text-lg font-semibold text-slate-900">
+      <h2 id="merge-heading" ref={headingRef} tabIndex={-1} className="text-lg font-semibold text-slate-900">
         Client replied? Update the brief
       </h2>
       <p className="mt-1 text-slate-800">

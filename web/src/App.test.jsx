@@ -477,7 +477,9 @@ describe('refresh (check 4)', () => {
       ['Use reply', { quote: expect.stringContaining('$3,500'), source: 'reply', replyIndex: 0 }],
     ])('"%s" settles it, and it stays settled after another refresh', async (label, expected) => {
       await press(buttonStartingWith(label));
-      expect(document.activeElement).toBe(byId('changes-heading'));
+      // Nothing is left to list, so the panel goes and focus moves to the section heading instead of being lost.
+      expect(mergePanel()).not.toContain('What changed');
+      expect(document.activeElement).toBe(byId('merge-heading'));
       for (const again of [false, true]) {
         if (again) await refresh();
         expect(savedBudget()).toMatchObject({ ...expected, status: 'confirmed', conflict: null });

@@ -101,7 +101,7 @@ export default function VoiceInput({ text, onTextChange, loading, overLimit }) {
           type="button"
           disabled
           aria-describedby="voice-unsupported"
-          className="cursor-not-allowed rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 opacity-60"
+          className="min-h-11 cursor-not-allowed rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-semibold text-slate-900 opacity-60"
         >
           Dictate
         </button>
@@ -122,7 +122,7 @@ export default function VoiceInput({ text, onTextChange, loading, overLimit }) {
           aria-describedby="voice-hint"
           onClick={listening ? stop : start}
           disabled={loading || overLimit}
-          className={`rounded-lg border px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
+          className={`min-h-11 rounded-lg border px-3 py-1.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-60 ${
             listening ? 'border-red-700 bg-red-700 text-white hover:bg-red-800' : 'border-slate-300 bg-white text-slate-900 hover:bg-slate-100'
           }`}
         >
@@ -136,7 +136,7 @@ export default function VoiceInput({ text, onTextChange, loading, overLimit }) {
           value={lang}
           onChange={(e) => setLang(e.target.value)}
           disabled={listening || loading}
-          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 disabled:opacity-60"
+          className="min-h-11 rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-sm text-slate-900 disabled:opacity-60"
         >
           {LANGUAGES.map(([code, label]) => (
             <option key={code} value={code}>

@@ -61,7 +61,7 @@ export default function PasteStep({ text, onTextChange, onSubmit, loading }) {
               type="button"
               onClick={() => pickExample(ex)}
               disabled={loading}
-              className="rounded-full border border-slate-300 bg-white px-3 py-1 text-sm text-slate-800 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
+              className="min-h-11 rounded-full border border-slate-300 bg-white px-3 py-1 text-sm text-slate-800 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60"
             >
               {ex.label}
             </button>

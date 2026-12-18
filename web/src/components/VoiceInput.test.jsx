@@ -92,6 +92,20 @@ describe('VoiceInput', () => {
     expect(page.textContent).not.toContain(UNSUPPORTED);
   });
 
+  // min-h-11 is 44px. It must not depend on the screen size or pointer type.
+  it('makes the example chips, Dictate and the language menu at least 44px tall', () => {
+    const classes = (el) => el.getAttribute('class').split(/\s+/);
+    open();
+    for (const label of ['Vague website', 'Clinic website', 'Injection test', 'Dictate']) {
+      expect(classes(page.button(label)), label).toContain('min-h-11');
+    }
+    expect(classes(page.all('select')[0])).toContain('min-h-11');
+    act(() => root.unmount());
+    delete window.SpeechRecognition;
+    open();
+    expect(classes(page.button('Dictate')), 'disabled Dictate').toContain('min-h-11');
+  });
+
   it('starts a continuous session with interim results and shows that it is listening', () => {
     open();
     press('Dictate');
