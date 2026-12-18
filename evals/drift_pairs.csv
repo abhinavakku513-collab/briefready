@@ -1,0 +1,11 @@
+id,type,agreed_request,later_message,expected_flag_type,expected_quote
+D01,website,"We need a 5-page website for my tailoring shop: Home, Services, Gallery, Pricing, Contact. Budget 20k.",Can we make it 8 pages instead? Also add online payments.,changed_value,make it 8 pages
+D01,website,"We need a 5-page website for my tailoring shop: Home, Services, Gallery, Pricing, Contact. Budget 20k.",Can we make it 8 pages instead? Also add online payments.,new_request,add online payments
+D02,mobile_app,Need an Android app for my gym members to book classes. Budget 50k.,Also add a diet tracker for members.,new_request,add a diet tracker for members
+D03,restaurant,"We need a 4-page website for our cafe: Home, Menu, Gallery, Contact. Online table booking included.",We don't need the table booking after all.,removed,We don't need the table booking after all
+D04,website,Need a simple 3-page website for my clinic. No blog please. Budget 25k.,Can you add a blog section too?,changed_value,add a blog section
+D05,branding,"Need a logo for my bakery Sweet Crumb. Pastel colours. Budget 12k, ready in 2 weeks.",Can the budget go up to 18k? Please also design the shop signboard.,changed_value,the budget go up to 18k
+D05,branding,"Need a logo for my bakery Sweet Crumb. Pastel colours. Budget 12k, ready in 2 weeks.",Can the budget go up to 18k? Please also design the shop signboard.,new_request,design the shop signboard
+D06,website,Need a 5-page website for my florist shop. Budget 20k.,Thanks for the update! When will the first draft be ready?,none,
+D07,restaurant,"Need a 4-page website for our bakery: Home, Menu, About, Contact. Budget 30k.","Just confirming: 4 pages, Home, Menu, About and Contact, budget 30k.",none,
+D08,mobile_app,Need an Android app for our tutoring classes where students can book sessions.,I'll send the logo and the photos on Friday.,none,
