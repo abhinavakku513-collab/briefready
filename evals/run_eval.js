@@ -1,11 +1,16 @@
 // Evaluation runner: the hand-labelled test sets vs the tool (docs/TESTING.md §1, Round 1 §10, Round 3 spec).
-//   node evals/run_eval.js [--provider fake|anthropic] [--set all|main|types|merge|drift] [--ids T01,A03]
+//   node evals/run_eval.js [--provider fake|anthropic] [--set all|main|types|survey|merge|drift] [--ids T01,A03] [--title "..."]
 // --set main = evals/testset.csv, types = evals/testset_types.csv (project types, reported per type),
+// survey = the held-out survey set, rules not tuned on it: evals/testset_survey.csv (labels, reported per type) and
+// evals/survey_requests.csv (type detection over every request, always offline; --ids does not apply to it). On its
+// own, --set survey also runs the other held-out files (merge_cases.csv, drift_pairs.csv) and writes all four to
+// evals/LATEST_RESULTS_SURVEY_<provider>.md. --title sets that file's heading (default: "Held-out results, <run date>"),
 // merge = evals/merge_cases.csv (answer merge, always offline; skipped with a message if the file is missing),
 // drift = the scope drift check, always offline, on two files: evals/drift_pairs_dev.csv (development set, rules tuned
 // on it) and evals/drift_pairs.csv (held-out set, labelled by hand); each is skipped with a message if missing.
-// all = all four.
+// all = all of them.
 // --provider defaults to LLM_PROVIDER from .env, then fake. anthropic makes real, billed API calls.
+// With --provider fake on the command line, .env is never opened.
 // Writes evals/runs/<timestamp>_<provider>.json (git-ignored, has request text) and, for a run over the whole
 // test set, evals/LATEST_RESULTS_<provider>.md or evals/LATEST_RESULTS_TYPES_<provider>.md (committed). The console and that file show ids, counts and vague
 // words, never request text or quotes (CLAUDE.md rule 6).
@@ -28,13 +33,17 @@ const EVALS = path.dirname(fileURLToPath(import.meta.url));
 const ENV_FILE = path.join(EVALS, '..', '.env');
 const TESTSET = path.join(EVALS, 'testset.csv');
 const TESTSET_TYPES = path.join(EVALS, 'testset_types.csv');
+export const TESTSET_SURVEY = path.join(EVALS, 'testset_survey.csv');
+const SURVEY_REQUESTS = path.join(EVALS, 'survey_requests.csv');
+const HELD_OUT = 'held-out survey set (rules not tuned on it)';
+export const SURVEY_TITLE = `Survey labels, ${HELD_OUT}: evals/testset_survey.csv`;
 const MERGE_CASES = path.join(EVALS, 'merge_cases.csv');
 // The development set is what the rules were tuned on; the held-out set is labelled by hand without looking at them.
 export const DRIFT_SETS = {
   dev: { file: path.join(EVALS, 'drift_pairs_dev.csv'), name: 'drift_pairs_dev.csv', label: 'development set (rules tuned on it)' },
   heldout: { file: path.join(EVALS, 'drift_pairs.csv'), name: 'drift_pairs.csv', label: 'held-out set, labelled by hand' },
 };
-const SETS = ['all', 'main', 'types', 'merge', 'drift'];
+const SETS = ['all', 'main', 'types', 'survey', 'merge', 'drift'];
 const RUNS_DIR = path.join(EVALS, 'runs');
 const PROVIDERS = ['fake', 'anthropic'];
 const TARGET_REQUESTS = 20; // docs/TESTING.md §1
@@ -260,7 +269,7 @@ function typeLines(t) {
   ];
 }
 
-export function renderTypesConsole(report) {
+export function renderTypesConsole(report, title = 'Project type test set') {
   const blocks = Object.entries(report.byType).map(([type, t]) => {
     const lines = typeLines(t);
     const w = Math.max(...lines.map(([k]) => k.length));
@@ -274,7 +283,7 @@ export function renderTypesConsole(report) {
   });
   const s = report.summary;
   return [
-    `Project type test set (provider: ${report.provider}, model: ${report.model}), per type`,
+    `${title} (provider: ${report.provider}, model: ${report.model}), per type`,
     '',
     ...blocks.flatMap((b) => [b, '']),
     `All types: detection ${share(s.projectType)}, label agreement ${share(s.agreement.overall)}, `
@@ -361,6 +370,165 @@ function writeRun(report, suffix) {
 }
 
 const failedRun = (s) => s.failed.length || s.ungrounded.length || s.invented.length;
+
+// ---------------------------------------------------------------------------------------------------------------
+// Survey requests (evals/survey_requests.csv). One row = one request:
+//   id, source, form_category, expected_type, full_label, request, note
+// expected_type: a project type, or "not_a_request" for an edge case. Edge cases are left out of the accuracy and
+// reported separately: the tool should not invent a brief from them, so any Confirmed or Unclear item counts as invented.
+// Always offline: detection is rule-based for every provider, and an edge case is analysed with the offline extractor.
+// ---------------------------------------------------------------------------------------------------------------
+const NOT_A_REQUEST = 'not_a_request';
+
+/** Throws on a label the tool could never match, so a typo is reported instead of being counted as a tool mistake. */
+export function loadSurveyRequests(file = SURVEY_REQUESTS) {
+  const seen = new Set();
+  const rows = parseCsvObjects(fs.readFileSync(file, 'utf8')).map((o) => {
+    const id = o.id.trim();
+    const expectedType = o.expected_type.trim();
+    if (!id) throw new Error('Survey requests: a row has no id.');
+    if (seen.has(id)) throw new Error(`Survey requests: id ${id} is used twice.`);
+    seen.add(id);
+    if (expectedType !== NOT_A_REQUEST && !PROJECT_TYPES.includes(expectedType)) {
+      throw new Error(`Survey requests: ${id} has unknown expected_type "${expectedType}".`);
+    }
+    return { id, expectedType, text: o.request };
+  });
+  return {
+    requests: rows.filter((r) => r.expectedType !== NOT_A_REQUEST),
+    edgeCases: rows.filter((r) => r.expectedType === NOT_A_REQUEST),
+  };
+}
+
+export async function runSurveyRequests({ requests, edgeCases }) {
+  const run = (rows) => runRows(rows, () => pickExtractor('fake', {}));
+  // scoreRow reads the label fields, which these rows do not have.
+  const asRow = (r) => ({ ...r, expected: {}, expectedChecklist: null, vagueTerms: [] });
+  return { requests: await run(requests.map(asRow)), edgeCases: await run(edgeCases.map(asRow)) };
+}
+
+export function summarizeSurveyRequests({ requests, edgeCases }) {
+  const scored = requests.filter((r) => !r.error);
+  const detected = (r) => r.result.detection.detected;
+  const right = (r) => detected(r) === r.row.expectedType;
+  const ratio = (list) => ({ n: list.filter(right).length, of: list.length });
+  const types = PROJECT_TYPES.filter((t) => scored.some((r) => r.row.expectedType === t));
+  return {
+    requests: requests.length,
+    scored: scored.length,
+    detection: ratio(scored),
+    byType: Object.fromEntries(types.map((t) => [t, ratio(scored.filter((r) => r.row.expectedType === t))])),
+    mismatches: scored.filter((r) => !right(r)).map((r) => ({ id: r.row.id, expected: r.row.expectedType, got: detected(r) })),
+    edgeCases: edgeCases.filter((r) => !r.error).map((r) => {
+      const having = (status) => r.result.items.filter((it) => it.status === status).map((it) => it.id);
+      const [confirmed, unclear] = [having('confirmed'), having('unclear')];
+      return { id: r.row.id, detected: detected(r), confirmed, unclear, inventedBrief: confirmed.length + unclear.length > 0 };
+    }),
+    failed: [...requests, ...edgeCases].filter((r) => r.error).map((r) => ({ id: r.row.id, error: r.error })),
+  };
+}
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const runDate = (iso) => { const d = new Date(iso); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`; };
+
+/**
+ * All held-out sets in one committed file. Ids, types, item ids, statuses and counts only (CLAUDE.md rule 6).
+ * @param {object} report  the survey label report plus byType, requests (summarizeSurveyRequests), merge (mergeReport),
+ *        drift (driftReport of the held-out set) and an optional title. The default title claims nothing about fixes.
+ */
+export function renderSurveyMarkdown(report) {
+  const { summary: s, requests: q, merge, drift, provider } = report;
+  const types = Object.keys(report.byType);
+  const values = Object.fromEntries(types.map((t) => [t, Object.fromEntries(typeLines(report.byType[t]))]));
+  const metricNames = typeLines(report.byType[types[0]]).map(([k]) => k);
+  const table = (head, rows) => (rows.length ? mdTable(head, rows) : 'None.');
+  const failures = (list) => (list.length ? [`Failed: ${list.map((f) => `${f.id} (${f.error})`).join(', ')}`] : []);
+  const m = merge.summary;
+  const d = drift.summary;
+  return `${[
+    `# ${report.title ?? `Held-out results, ${runDate(report.startedAt)}`}`,
+    `Generated by \`node evals/run_eval.js --provider ${provider} --set survey\`. Do not edit by hand: each full run overwrites this file.`,
+    [`- **Date:** ${report.startedAt}`, `- **Provider:** ${provider}`, `- **Model:** ${report.model}`].join('\n'),
+    '## Read this first',
+    [
+      'No rule was tuned on these sets when they were made. If a rule is later changed because of a result here, the set is no longer held out for that rule.',
+      provider === 'fake'
+        ? 'This run used the **offline rule-based extractor, not a language model**. It says nothing about how well the model labels requests.'
+        : 'Only the survey labels used the model. Type detection, the edge case, the merge cases and the drift pairs always run on the offline rules.',
+      'Labels were drafted by an AI assistant and reviewed by the team before the tool was run on these requests (evals/LABELLING_NOTES_SURVEY.md). They are not independent human labels.',
+      'The sets are small, so one changed label moves a per-type figure by several points.',
+      'Labels are scored against the checklist the tool picked; when detection is wrong, items that checklist lacks are "absent".',
+      'Grounding means a quote is in the request. It does not mean the label is right.',
+    ].map((b) => `- ${b}`).join('\n'),
+    '## Numbers per set',
+    mdTable(['Set', 'Metric', 'Result'], [
+      ['Survey labels (testset_survey.csv)', 'Requests scored', `${s.scored}/${s.requests}`],
+      ['', 'Type detection accuracy', share(s.projectType)],
+      ['', 'Label agreement, overall', share(s.agreement.overall)],
+      ...Object.entries(s.agreement.byStatus).map(([status, x]) => ['', `Label agreement, expected ${status}`, share(x)]),
+      ['', 'Grounding rate (must be 100%)', share(s.grounding)],
+      ['', 'Invented quotes (must be 0)', String(s.invented.length)],
+      ['Survey requests (survey_requests.csv)', 'Type detection accuracy, edge cases not counted', share(q.detection)],
+      ['', 'Edge cases with an invented brief (should be 0)', `${q.edgeCases.filter((e) => e.inventedBrief).length}/${q.edgeCases.length}`],
+      ...(m ? [
+        ['Answer merge (merge_cases.csv)', 'Agreement with expected status and source', share(m.agreement)],
+        ['', 'Correct upgrades', share(m.correctUpgrades)],
+        ['', 'Wrong upgrades (must be 0)', String(m.wrongUpgrades.length)],
+        ['', 'Missed or partial upgrades', String(m.missedUpgrades.length)],
+        ['', 'Conflicts caught', share(m.conflicts)],
+        ['', 'Conflicts raised by mistake', String(m.falseConflicts.length)],
+        ['', 'Quotes not found in their source (must be 0)', String(m.invented.length)],
+      ] : [['Answer merge (merge_cases.csv)', 'Skipped', merge.text]]),
+      ...(d ? [
+        ['Scope drift (drift_pairs.csv)', 'Drift found (recall)', share(d.recall)],
+        ['', 'False flags', String(d.falseFlags.length)],
+        ['', 'No-drift pairs with a false alarm', share(d.falseAlarmPairs)],
+        ['', 'Flag quotes not in the later message (must be 0)', String(d.quotesNotFound.reduce((n, x) => n + x.count, 0))],
+      ] : [['Scope drift (drift_pairs.csv)', 'Skipped', drift.text]]),
+    ]),
+    '## Survey labels per type',
+    mdTable(['Metric', ...types.map((t) => PROJECT_TYPE_LABELS[t])], metricNames.map((k) => [k, ...types.map((t) => values[t][k])])),
+    '## Type detection per type, all survey requests',
+    mdTable(['Type', 'Detected correctly'], Object.entries(q.byType).map(([t, x]) => [PROJECT_TYPE_LABELS[t], share(x)])),
+    `## Disagreements: survey labels (${s.disagreements.length})`,
+    table(['Type', 'Request', 'Item', 'Expected', 'Tool'], types.flatMap((t) =>
+      report.byType[t].disagreements.map((x) => [PROJECT_TYPE_LABELS[t], x.id, x.item, x.expected, x.got]))),
+    ...s.invented.map((x) => `${x.id} ${x.item}: invented quote`),
+    ...failures(s.failed),
+    `## Disagreements: type detection (${q.mismatches.length})`,
+    table(['Request', 'Expected type', 'Tool detected'], q.mismatches.map((x) => [x.id, x.expected, x.got])),
+    ...failures(q.failed),
+    '## Edge cases, not client requests',
+    'The tool should not invent a brief. Any confirmed or unclear item counts as an invented brief.',
+    table(['Request', 'Result', 'Tool detected', 'Confirmed', 'Unclear'], q.edgeCases.map((e) =>
+      [e.id, e.inventedBrief ? 'brief invented' : 'no brief invented', e.detected, listOr(e.confirmed, (x) => x), listOr(e.unclear, (x) => x)])),
+    ...(m ? [
+      `## Disagreements: answer merge (${m.disagreements.length})`,
+      table(['Case', 'Item', 'Before', 'Expected', 'Tool', 'Tool source'], m.disagreements.map((x) => [x.id, x.item, x.before, x.expected, x.got, x.source || 'none'])),
+      ...failures(m.failed),
+    ] : []),
+    ...(d ? [
+      `## Disagreements: scope drift (${d.missed.length + d.falseFlags.length})`,
+      table(['Pair', 'Expected', 'Tool'], [...d.missed.map((x) => [x.id, x.type, x.got]), ...d.falseFlags.map((x) => [x.id, 'no such flag', x.type])]),
+      ...failures(d.failed),
+    ] : []),
+  ].join('\n\n')}\n`;
+}
+
+/** Ids, types, item ids and counts only: never request text (CLAUDE.md rule 6). */
+export function renderSurveyRequestsConsole(s) {
+  return [
+    `Survey type detection, ${HELD_OUT}: evals/survey_requests.csv (offline rules only)`,
+    `  Type detection accuracy: ${share(s.detection)}, ${s.scored}/${s.requests} requests scored, edge cases not counted`,
+    ...Object.entries(s.byType).map(([type, r]) => `    ${typeName(type)}: ${share(r)}`),
+    `Type mismatches: ${s.mismatches.length}`,
+    ...s.mismatches.map((m) => `  ${m.id}  expected ${m.expected}, tool detected ${m.got}`),
+    'Edge cases, not client requests (the tool should not invent a brief):',
+    ...s.edgeCases.map((e) => `  ${e.id}  ${e.inventedBrief ? 'brief invented' : 'no brief invented'}: detected ${e.detected}, `
+      + `confirmed: ${listOr(e.confirmed, (x) => x)}; unclear: ${listOr(e.unclear, (x) => x)}`),
+    ...s.failed.map((f) => `  ${f.id}  FAILED: ${f.error}`),
+  ].join('\n');
+}
 
 // ---------------------------------------------------------------------------------------------------------------
 // Answer merge cases (evals/merge_cases.csv, task P3). One row = one item after one reply:
@@ -611,26 +779,32 @@ export async function driftReports(sets = DRIFT_SETS) {
   return [await driftReport(sets.dev), await driftReport(sets.heldout)];
 }
 
+/** An offline run asked for on the command line needs neither the key nor LLM_PROVIDER, so .env stays closed. */
+export const needsEnvFile = (providerFlag) => (providerFlag ?? '').trim().toLowerCase() !== 'fake';
+
 async function main() {
-  try {
-    process.loadEnvFile(ENV_FILE);
-  } catch {
-    // No .env: use the process environment only.
+  const { values } = parseArgs({ options: { provider: { type: 'string' }, ids: { type: 'string' }, set: { type: 'string' }, title: { type: 'string' } } });
+  if (needsEnvFile(values.provider)) {
+    try {
+      process.loadEnvFile(ENV_FILE);
+    } catch {
+      // No .env: use the process environment only.
+    }
   }
-  const { values } = parseArgs({ options: { provider: { type: 'string' }, ids: { type: 'string' }, set: { type: 'string' } } });
   const provider = (values.provider ?? process.env.LLM_PROVIDER ?? '').trim().toLowerCase() || 'fake';
   const set = (values.set ?? 'all').trim().toLowerCase();
   if (!SETS.includes(set)) throw new Error(`Unknown set "${set}". Use ${SETS.join(', ')}.`);
 
   const main = set === 'all' || set === 'main' ? loadRows() : [];
   const types = set === 'all' || set === 'types' ? loadTypeRows() : [];
+  const survey = set === 'all' || set === 'survey' ? loadTypeRows(TESTSET_SURVEY) : [];
   let wanted = null;
   if (values.ids !== undefined) {
     wanted = new Set(values.ids.split(',').map((x) => x.trim().toUpperCase()).filter(Boolean));
-    const unknown = [...wanted].filter((id) => ![...main, ...types].some((r) => r.id.toUpperCase() === id));
+    const unknown = [...wanted].filter((id) => ![...main, ...types, ...survey].some((r) => r.id.toUpperCase() === id));
     if (unknown.length) throw new Error(`Not in the test set: ${unknown.join(', ')}.`);
   }
-  if (!['merge', 'drift'].includes(set) && !pick(main, wanted).length && !pick(types, wanted).length) throw new Error('No requests to run.');
+  if (!['merge', 'drift'].includes(set) && ![main, types, survey].some((rows) => pick(rows, wanted).length)) throw new Error('No requests to run.');
   const { model } = pickExtractor(provider);
 
   const report = await runSet({ label: 'evals/testset.csv', all: main, wanted, provider, model, pin: true });
@@ -653,17 +827,42 @@ async function main() {
     if (failedRun(typeReport.summary)) process.exitCode = 1;
   }
 
-  if (set === 'all' || set === 'merge') {
+  const surveyReport = await runSet({ label: 'evals/testset_survey.csv', all: survey, wanted, provider, model });
+  if (surveyReport) {
+    surveyReport.byType = summarizeByType(surveyReport.runs);
+    console.log(`${provider === 'fake' ? '' : '\n'}${renderTypesConsole(surveyReport, SURVEY_TITLE)}\n`);
+    writeRun(surveyReport, '_survey');
+    if (failedRun(surveyReport.summary)) process.exitCode = 1;
+  }
+
+  // Filled in below; --set survey writes the held-out sets to one file at the end.
+  const heldOut = { title: values.title };
+  if (set === 'all' || set === 'survey') {
+    const requests = summarizeSurveyRequests(await runSurveyRequests(loadSurveyRequests()));
+    console.log(`\n${renderSurveyRequestsConsole(requests)}`);
+    if (requests.failed.length) process.exitCode = 1;
+    heldOut.requests = requests;
+  }
+
+  if (['all', 'merge', 'survey'].includes(set)) {
     const merge = await mergeReport();
+    heldOut.merge = merge;
     console.log(`\n${merge.text}`);
     if (!merge.skipped && (merge.summary.wrongUpgrades.length || merge.summary.invented.length || merge.summary.failed.length)) process.exitCode = 1;
   }
 
-  if (set === 'all' || set === 'drift') {
-    for (const drift of await driftReports()) {
+  if (['all', 'drift', 'survey'].includes(set)) {
+    const drifts = set === 'survey' ? [await driftReport(DRIFT_SETS.heldout)] : await driftReports();
+    heldOut.drift = drifts.at(-1);
+    for (const drift of drifts) {
       console.log(`\n${drift.text}`);
       if (!drift.skipped && (drift.summary.quotesNotFound.length || drift.summary.failed.length)) process.exitCode = 1;
     }
+  }
+
+  if (set === 'survey' && surveyReport) {
+    const { file, skipped } = saveLatest({ ...surveyReport, ...heldOut }, survey.length, EVALS, { name: 'LATEST_RESULTS_SURVEY', render: renderSurveyMarkdown });
+    console.log(`\n${skipped ? `${path.basename(file)} not updated: ${skipped}.` : `Wrote ${path.relative(process.cwd(), file)}`}`);
   }
 }
 
