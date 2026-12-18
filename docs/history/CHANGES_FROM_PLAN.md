@@ -551,3 +551,15 @@ to find the causes, so those cases are no longer held out for these four rules. 
    reader's business. A one-line pitch with a single signal still gets a brief, on purpose.
 4. **One quote, one kind of drift flag.** A sentence with a change and an addition is cut so that each flag quotes its own
    part. When it cannot be cut, only `changed_value` is kept.
+
+## Fixes after the real example (18 Dec 2026)
+
+Two general bugs seen in `evals/notes/REAL_EXAMPLE.md`, so that example is no longer unseen for these rules. Unit tests use other sentences.
+
+1. **List markers are not values.** "8)", "8.", "8 -" and "(8)" at the start of a line (`lib/listMarkers.js`) are hidden from the
+   offline extractor and from the value rules of the merge and the drift check. A dash before a number or a currency sign
+   ("8 - 10 pages") is a range and is still read.
+2. **Instructions count as asking in the drift check.** "use", "give", "follow", "check" at the start of a clause or after a
+   place ("for the opening times use ..."), "is mandatory", "make ... mandatory", "should be" and "should not". Not in
+   questions, not with a person before the verb ("we use"), and not reassurance ("should be fine"). A short list line with
+   one of these is flagged even when it names nothing on the checklist.
