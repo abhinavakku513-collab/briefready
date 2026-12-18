@@ -36,4 +36,4 @@ By expected type: 10 branding, 10 restaurant or small business, 8 website, 5 mob
 
 - **Held-out set.** No detection or labelling rule was written while looking at these messages.
 - All 37 are used to measure type detection. The 15 marked `full_label` are also used to measure label agreement.
-- Labels are set by hand before the tool is run on these messages.
+- Labels drafted by Claude before running the tool, reviewed by the team.

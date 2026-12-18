@@ -1,6 +1,6 @@
 // Drift eval (task P4 and follow-up): two files with the columns id, type, agreed_request, later_message,
-// expected_flag_type, expected_quote. evals/drift_pairs_dev.csv is the development set (rules tuned on it),
-// evals/drift_pairs.csv the held-out set labelled by hand. One row per expected flag; a pair with no drift has one row
+// expected_flag_type, expected_quote. evals/data/drift_pairs_dev.csv is the development set (rules tuned on it),
+// evals/data/drift_pairs.csv the held-out set (labels drafted by Claude before running the tool, reviewed by the team). One row per expected flag; a pair with no drift has one row
 // with expected_flag_type "none". Uses temporary files here, so the test does not depend on the real files.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -39,32 +39,32 @@ const write = (name, text) => {
 describe('drift eval', () => {
   it('names the two sets and their files', () => {
     expect(DRIFT_SETS.dev).toMatchObject({ file: expect.stringMatching(/drift_pairs_dev\.csv$/), label: 'development set (rules tuned on it)' });
-    expect(DRIFT_SETS.heldout).toMatchObject({ file: expect.stringMatching(/[\\/]drift_pairs\.csv$/), label: 'held-out set, labelled by hand' });
+    expect(DRIFT_SETS.heldout).toMatchObject({ file: expect.stringMatching(/[\\/]drift_pairs\.csv$/), label: 'held-out set, labels drafted by Claude before running the tool, reviewed by the team' });
   });
 
   it('skips a missing file with a clear message naming the set', async () => {
     expect(loadDriftRows(path.join(dir, 'nope.csv'))).toBeNull();
-    const out = await driftReport({ file: path.join(dir, 'nope.csv'), label: 'held-out set, labelled by hand', name: 'drift_pairs.csv' });
+    const out = await driftReport({ file: path.join(dir, 'nope.csv'), label: 'held-out set, labels drafted by Claude before running the tool, reviewed by the team', name: 'drift_pairs.csv' });
     expect(out.skipped).toBe(true);
-    expect(out.text).toMatch(/drift_pairs\.csv not found, so the held-out set, labelled by hand, was skipped/);
+    expect(out.text).toMatch(/drift_pairs\.csv not found, so the held-out set, labels drafted by Claude before running the tool, reviewed by the team, was skipped/);
   });
 
   it('runs both sets when both files are present, each under its own heading', async () => {
     const sets = {
       dev: { file: write('dev.csv', CSV), label: 'development set (rules tuned on it)', name: 'drift_pairs_dev.csv' },
-      heldout: { file: write('held.csv', `${HEADER}\n${CSV.split('\n')[1]}`), label: 'held-out set, labelled by hand', name: 'drift_pairs.csv' },
+      heldout: { file: write('held.csv', `${HEADER}\n${CSV.split('\n')[1]}`), label: 'held-out set, labels drafted by Claude before running the tool, reviewed by the team', name: 'drift_pairs.csv' },
     };
     const out = await driftReports(sets);
     expect(out.map((r) => r.skipped)).toEqual([false, false]);
-    expect(out[0].text).toContain('Scope drift, development set (rules tuned on it): evals/drift_pairs_dev.csv');
-    expect(out[1].text).toContain('Scope drift, held-out set, labelled by hand: evals/drift_pairs.csv');
+    expect(out[0].text).toContain('Scope drift, development set (rules tuned on it): evals/data/drift_pairs_dev.csv');
+    expect(out[1].text).toContain('Scope drift, held-out set, labels drafted by Claude before running the tool, reviewed by the team: evals/data/drift_pairs.csv');
     expect(out[1].summary.pairs).toBe(1);
   });
 
   it('runs the dev set and skips the held-out set when only the dev file exists', async () => {
     const out = await driftReports({
       dev: { file: write('dev2.csv', CSV), label: 'development set (rules tuned on it)', name: 'drift_pairs_dev.csv' },
-      heldout: { file: path.join(dir, 'missing.csv'), label: 'held-out set, labelled by hand', name: 'drift_pairs.csv' },
+      heldout: { file: path.join(dir, 'missing.csv'), label: 'held-out set, labels drafted by Claude before running the tool, reviewed by the team', name: 'drift_pairs.csv' },
     });
     expect(out.map((r) => r.skipped)).toEqual([false, true]);
   });

@@ -1,4 +1,4 @@
-/** Privacy and over-trust copy (docs/SECURITY.md). Screen only: the printed page goes to the client. */
+/** Privacy and over-trust copy (docs/engineering/SECURITY.md). Screen only: the printed page goes to the client. */
 export default function Footer() {
   return (
     <footer className="border-t border-slate-200 bg-white print:hidden">

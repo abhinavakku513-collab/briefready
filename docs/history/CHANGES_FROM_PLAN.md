@@ -148,7 +148,7 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
 11. **Word counter** uses `countWords` from `lib/input.js` (same count as the server) with a client-side limit of
     3,000. A server with a different `MAX_WORDS` still answers with its own 400 message.
 12. **Extra tests:** `web/src/lib/items.test.js`, `web/src/api.test.js`, `web/src/examples.test.js` (examples
-    must equal `evals/testset.csv`) and `web/src/components/components.test.jsx` (server-rendered markup:
+    must equal `evals/data/testset.csv`) and `web/src/components/components.test.jsx` (server-rendered markup:
     mark ids/labels, HTML in the request is escaped, no quote on unverified or missing cards).
 
 ## P6: editable brief, questions, copy, download, print
@@ -208,7 +208,7 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
 2. **No silent fallback.** `--provider anthropic` without a key stops with an error. The app falls back to offline
    mode there, but in an eval that would report rule-based numbers as model numbers. A model call that fails is
    listed as failed, not re-run offline, and is left out of the other metrics.
-3. **One committed summary per provider:** `evals/LATEST_RESULTS_fake.md` and `evals/LATEST_RESULTS_anthropic.md`
+3. **One committed summary per provider:** `evals/results/LATEST_RESULTS_fake.md` and `evals/results/LATEST_RESULTS_anthropic.md`
    (the P8 prompt first asked for one shared file), so a full run for one provider never overwrites the other.
    `--ids` runs and runs where every request failed do not update either file.
 4. **Which rows are not English** comes from the hand-written `notes` column: the row counts when it contains
@@ -232,7 +232,7 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
 
 1. **The rate limiter reads a host-specific address header** on Render (`cf-connecting-ip`) and Railway (`x-real-ip`).
    Before this, it trusted the first `x-forwarded-for` entry everywhere, and on Render a visitor can forge that entry to
-   get a fresh limit. Limits and counting are unchanged. Details are in `docs/DEPLOY.md` section 5.
+   get a fresh limit. Limits and counting are unchanged. Details are in `docs/engineering/DEPLOY.md` section 5.
 2. **`api/analyze.js` answers 400 when the host has already read the body and `req.body` is undefined.** Before, it
    waited for a stream event that never came. The app always sends JSON, so its own requests were not affected.
 3. **`.vercelignore` added.** The Vercel CLI's default ignore list does not include `.env`, so `vercel` could have
@@ -272,7 +272,7 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    independently reviewed. The plan was two labellers.
 3. **The offline rules were tuned on the 13 starter requests but not on the 2 real ones.** No labelling rule was changed
    after the real rows were added.
-4. **New `expected_checklist` column** in `evals/testset.csv`: `website`, `generic`, or blank for "use the detected type". The
+4. **New `expected_checklist` column** in `evals/data/testset.csv`: `website`, `generic`, or blank for "use the detected type". The
    test that checks label ids uses it, so a row can record that the tool picks the wrong checklist. Any other value stops
    the eval.
 5. **Project type has its own line in the eval report** ("Project type detected correctly: X of Y"), over the rows that fill
@@ -298,7 +298,7 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
 
 ## Round 3: improvement 2, project types (P2)
 
-1. **Three new checklists** in `lib/checklists.js`, with ids, labels and order exactly as in `docs/CHECKLISTS_ROUND3.md`:
+1. **Three new checklists** in `lib/checklists.js`, with ids, labels and order exactly as in `docs/product/CHECKLISTS_ROUND3.md`:
    `mobile_app` (11), `branding` (11), `restaurant` (10, also salons, clinics, repair shops). Website (10) and generic (6)
    are unchanged. New items carry optional fields read only by the offline labeller: `concrete` (the combined-item rule),
    `find` (a pattern for the value itself, such as a business name) and `quoteWord`. Uncertain words in a clause
@@ -326,12 +326,12 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    Whether those three rows should be relabelled for the restaurant checklist is left to the labellers.
 7. **Eval:** `node evals/run_eval.js --provider fake` runs both test sets (`--set main|types` for one). The type set is
    reported per type (detection accuracy, label agreement per expected status, grounding, invented quotes) and saved to
-   `evals/LATEST_RESULTS_TYPES_<provider>.md`. The detection keywords and offline rules were written while the type test
+   `evals/results/LATEST_RESULTS_TYPES_<provider>.md`. The detection keywords and offline rules were written while the type test
    set was known, so its numbers are likely optimistic.
 
 ## Round 3: P2 follow-up
 
-1. **`expected_checklist` is filled in for every row of `evals/testset.csv`:** `website`, except T22 and T12, which are
+1. **`expected_checklist` is filled in for every row of `evals/data/testset.csv`:** `website`, except T22 and T12, which are
    `generic`. T12 was set to generic, not website, because its labels use the generic item `inputs` (they were written
    for the generic checklist, which T12 is detected as). No label was changed.
 2. **The main-set eval pins the checklist:** each row is analysed with `projectType = expected_checklist`, so labels are
@@ -348,13 +348,13 @@ Decisions taken where the plan was ambiguous (CLAUDE.md "How to work"). Newest p
    ("50k but can stretch to 1.5 lakh", "10k-40k depending", "negotiable"), is Unclear. The Round 3 deadline keywords now
    try time words first, so "check live stock" or "2 hours before a booking" is not taken as the deadline.
 6. **The project type test set was seen while writing these rules.** The detection keywords and the offline Round 3
-   rules were written and corrected while `evals/testset_types.csv` and its disagreements were known, so its numbers are
+   rules were written and corrected while `evals/data/testset_types.csv` and its disagreements were known, so its numbers are
    optimistic: they show the rules fit these 17 requests, not how they do on new ones. A held-out set, not looked at
    while writing rules, will be reported separately.
 
 ## Round 3: improvement 1, answer merge (P3)
 
-The P3 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they differ, the P3 task text was followed.
+The P3 task text and `docs/history/ROUND3_SPEC.md` differ in a few places. Where they differ, the P3 task text was followed.
 
 1. **Unverified items do not upgrade.** The spec allowed Unclear, Missing and Unverified to upgrade; the P3 task says only
    unclear or missing. An unverified item stays unverified after a merge (the user can still check it by hand).
@@ -401,7 +401,7 @@ The P3 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they di
 15. **`lib/http.js`.** The JSON body reader and `send` moved out of `api/analyze.js` so both handlers share the same
     100 KB limit and behaviour. Each handler has its own rate limiter (same `RATE_LIMIT` setting), so a visitor gets
     the limit once for analyse and once for merge.
-16. **Merge eval.** `node evals/run_eval.js --set merge` (also part of `--set all`) reads `evals/merge_cases.csv` and skips
+16. **Merge eval.** `node evals/run_eval.js --set merge` (also part of `--set all`) reads `evals/data/merge_cases.csv` and skips
     with a message when the file is missing. `type` is the checklist (blank = detect); `expected_status_after` may be
     `conflict`. It runs offline and prints counts and ids only (no file is written). "Wrong upgrades" counts only items the
     tool moved higher than the label allows; an upgrade that stopped short (missing → unclear when the label says
@@ -439,7 +439,7 @@ The P3 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they di
 
 ## Round 3 task P4: scope drift check (improvement 3)
 
-The P4 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they differ, the P4 task text was followed.
+The P4 task text and `docs/history/ROUND3_SPEC.md` differ in a few places. Where they differ, the P4 task text was followed.
 
 1. **Placement and wording.** A "Step 5 · Later message from the client? Check for new requests" section under the
    client questions, with a "Check for scope drift" button (the spec said a "Check a later message" tab and "Possible
@@ -488,11 +488,11 @@ The P4 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they di
     result; Start over clears the box and the result.
 13. **New file `lib/driftReport.js`** holds what the page needs too (final quote check, grouping, summary text), so the
     page does not import the offline extractor. It imports only the verifier and the injection check.
-14. **Drift eval.** `node evals/run_eval.js --set drift` (also part of `--set all`) reads `evals/drift_pairs.csv`, one row
+14. **Drift eval.** `node evals/run_eval.js --set drift` (also part of `--set all`) reads `evals/data/drift_pairs.csv`, one row
     per expected flag (rows with the same id are one pair; `none` = no drift). A tool flag matches when its quote and the
     expected quote contain one another. It prints counts and ids only and writes no file. The 15 starter pairs were
     written by Claude (no real client names) and three rules were fixed after the first run on them, so the figures are
-    a regression check, not an accuracy claim (docs/TESTING.md §5).
+    a regression check, not an accuracy claim (docs/engineering/TESTING.md §5).
 15. **Known limits.** (Removals and exclusions were added in the follow-up below.) "May" is not read as a deadline month on its own (it is also a verb), as in the
     analyser. The user's own edits to the brief rows are not part of the agreed brief; only the analysed and merged items
     are.
@@ -523,8 +523,8 @@ The P4 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they di
    creates no flag; a request in another clause of the same sentence is still read. Correction to the P4 report: the
    "I'll send the photos on Friday" test did not fail at the end of P4 (949/949 passed); the report said it did by
    mistake. The new rule makes the case independent of whether the deadline was agreed.
-6. **Eval sets.** `evals/drift_pairs.csv` was renamed `evals/drift_pairs_dev.csv` ("development set (rules tuned on
-   it)"). `evals/drift_pairs.csv` is now the held-out set ("held-out set, labelled by hand"); it has not been written,
+6. **Eval sets.** `evals/data/drift_pairs.csv` was renamed `evals/data/drift_pairs_dev.csv` ("development set (rules tuned on
+   it)"). `evals/data/drift_pairs.csv` is now the held-out set ("held-out set, labels drafted by Claude before running the tool, reviewed by the team"); it has not been written,
    so the eval skips it with a message. Both are run by `--set drift` and `--set all`. A new expected type `removed`
    matches only removals.
 7. **Step 5 in the hint shown before an analysis.** The empty-state list now has "Step 5 · Later message from the
@@ -537,7 +537,7 @@ The P4 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they di
 
 ## Fixes after the first held-out run (18 Dec 2026)
 
-Results before the fixes: `evals/RESULTS_SURVEY_fake_before_fixes.md`. The failing cases (M02, M04, E01, D04) were read
+Results before the fixes: `evals/results/RESULTS_SURVEY_fake_before_fixes.md`. The failing cases (M02, M04, E01, D04) were read
 to find the causes, so those cases are no longer held out for these four rules. Unit tests use other sentences.
 
 1. **Corrections in a reply.** A sentence with a correction word ("actually", "change ... to", "sorry, I meant") is read

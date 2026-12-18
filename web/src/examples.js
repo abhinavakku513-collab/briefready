@@ -1,4 +1,4 @@
-// Example requests, copied verbatim from evals/testset.csv (request_text column).
+// Example requests, copied verbatim from evals/data/testset.csv (request_text column).
 
 export const EXAMPLES = [
   {

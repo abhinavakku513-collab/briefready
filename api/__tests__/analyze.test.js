@@ -12,7 +12,7 @@ import { ProviderError } from '../../lib/extract/errors.js';
 import { SchemaError } from '../../lib/schema.js';
 import { T01 } from '../../lib/__tests__/fixtures.js';
 
-// Top-level keys of the 200 response in docs/ARCHITECTURE.md §3.
+// Top-level keys of the 200 response in docs/engineering/ARCHITECTURE.md §3.
 const CONTRACT_KEYS = ['requestText', 'projectType', 'detection', 'items', 'vagueTerms', 'questions', 'readiness', 'warnings', 'meta'];
 
 /** Start a server on a free port; returns {url, close}. */

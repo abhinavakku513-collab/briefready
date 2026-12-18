@@ -1,4 +1,4 @@
-// Page shell: landmarks, headings, trust copy, warnings and the error state (docs/SECURITY.md, P7 checks).
+// Page shell: landmarks, headings, trust copy, warnings and the error state (docs/engineering/SECURITY.md, P7 checks).
 import { describe, it, expect } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import App from '../App.jsx';

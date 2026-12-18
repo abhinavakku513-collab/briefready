@@ -16,7 +16,7 @@ These notes explain how the expected labels in `testset_types.csv` were set.
 `id, type, real_or_written, request, expected_type, item, expected_status, quote`
 
 - `expected_type`: the checklist the tool should pick: `mobile_app`, `branding`, `restaurant` or `generic`.
-- `item`: the checklist item id, exactly as in `docs/CHECKLISTS_ROUND3.md`.
+- `item`: the checklist item id, exactly as in `docs/product/CHECKLISTS_ROUND3.md`.
 - `quote`: the exact words from the request that back the label. It is empty for Missing rows.
 
 ## Status rules

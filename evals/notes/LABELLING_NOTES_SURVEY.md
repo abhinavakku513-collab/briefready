@@ -2,7 +2,7 @@
 
 ## Who set these labels
 
-These labels were drafted by Claude (an AI assistant) from the rules in `evals/LABELLING_NOTES.md` and the checklist ids in `docs/CHECKLISTS_ROUND3.md`. The team then reviewed them. They were written before the tool was run on these requests, and no label was changed after seeing the tool's output. They are not labels by independent human annotators, and we do not describe them that way.
+These labels were drafted by Claude (an AI assistant) from the rules in `evals/notes/LABELLING_NOTES.md` and the checklist ids in `docs/product/CHECKLISTS_ROUND3.md`. The team then reviewed them. They were written before the tool was run on these requests, and no label was changed after seeing the tool's output. They are not labels by independent human annotators, and we do not describe them that way.
 
 ## Files
 
@@ -13,7 +13,7 @@ These labels were drafted by Claude (an AI assistant) from the rules in `evals/L
 
 ## Rules used
 
-Same as `evals/LABELLING_NOTES.md`, plus:
+Same as `evals/notes/LABELLING_NOTES.md`, plus:
 - A question asking for a price or time ("let me know the cost and how long it takes") does not fill the budget or deadline item. Those stay Missing.
 - "I haven't decided on the budget yet" or "budget is not huge" is Unclear.
 - A hedge ("ideally", "preferably", "maybe") on the main value makes the item Unclear.

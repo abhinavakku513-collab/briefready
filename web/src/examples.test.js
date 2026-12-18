@@ -4,7 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { EXAMPLES } from './examples.js';
 
-const CSV = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../evals/testset.csv');
+const CSV = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../evals/data/testset.csv');
 
 /** Minimal RFC 4180 reader: quoted fields, doubled quotes, commas and newlines inside quotes. */
 function parseCsv(src) {
@@ -40,7 +40,7 @@ describe('examples', () => {
     ]);
   });
 
-  it('match evals/testset.csv exactly', () => {
+  it('match evals/data/testset.csv exactly', () => {
     for (const ex of EXAMPLES) expect(ex.text).toBe(byId.get(ex.id));
   });
 });

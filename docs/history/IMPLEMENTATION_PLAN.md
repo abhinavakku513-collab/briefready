@@ -14,7 +14,7 @@ Each phase has an exit check. Do them in order; one Claude Code session per phas
 | 6 | UI: editable brief, questions, copy, download | P6 | full workflow end to end; copy text contains all sections |
 | 7 | Responsible design + accessibility + polish | P7 | manual QA checklist (TESTING.md §3) ticked |
 | 8 | Evaluation runner | P8 | `node evals/run_eval.js` prints metrics for the test set |
-| 9 | Submission documents | P9 | `docs/ROUND2_SUBMISSION.md` complete |
+| 9 | Submission documents | P9 | `docs/history/ROUND2_SUBMISSION.md` complete |
 | 10 | Hosting (later) | P10 | public URL works for a judge with no help |
 
 Cut line (from Round 1 §11.4): phases 0–6 are the scored workflow and must ship. Phase 7 is required for

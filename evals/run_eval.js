@@ -1,18 +1,18 @@
-// Evaluation runner: the hand-labelled test sets vs the tool (docs/TESTING.md §1, Round 1 §10, Round 3 spec).
+// Evaluation runner: the labelled test sets vs the tool (docs/engineering/TESTING.md §1, Round 1 §10, Round 3 spec).
 //   node evals/run_eval.js [--provider fake|anthropic] [--set all|main|types|survey|merge|drift] [--ids T01,A03] [--title "..."]
-// --set main = evals/testset.csv, types = evals/testset_types.csv (project types, reported per type),
-// survey = the held-out survey set, rules not tuned on it: evals/testset_survey.csv (labels, reported per type) and
-// evals/survey_requests.csv (type detection over every request, always offline; --ids does not apply to it). On its
+// --set main = evals/data/testset.csv, types = evals/data/testset_types.csv (project types, reported per type),
+// survey = the held-out survey set, rules not tuned on it: evals/data/testset_survey.csv (labels, reported per type) and
+// evals/data/survey_requests.csv (type detection over every request, always offline; --ids does not apply to it). On its
 // own, --set survey also runs the other held-out files (merge_cases.csv, drift_pairs.csv) and writes all four to
-// evals/LATEST_RESULTS_SURVEY_<provider>.md. --title sets that file's heading (default: "Held-out results, <run date>"),
-// merge = evals/merge_cases.csv (answer merge, always offline; skipped with a message if the file is missing),
-// drift = the scope drift check, always offline, on two files: evals/drift_pairs_dev.csv (development set, rules tuned
-// on it) and evals/drift_pairs.csv (held-out set, labelled by hand); each is skipped with a message if missing.
+// evals/results/LATEST_RESULTS_SURVEY_<provider>.md. --title sets that file's heading (default: "Held-out results, <run date>"),
+// merge = evals/data/merge_cases.csv (answer merge, always offline; skipped with a message if the file is missing),
+// drift = the scope drift check, always offline, on two files: evals/data/drift_pairs_dev.csv (development set, rules tuned
+// on it) and evals/data/drift_pairs.csv (held-out set, labels drafted by Claude before running the tool, reviewed by the team); each is skipped with a message if missing.
 // all = all of them.
 // --provider defaults to LLM_PROVIDER from .env, then fake. anthropic makes real, billed API calls.
 // With --provider fake on the command line, .env is never opened.
 // Writes evals/runs/<timestamp>_<provider>.json (git-ignored, has request text) and, for a run over the whole
-// test set, evals/LATEST_RESULTS_<provider>.md or evals/LATEST_RESULTS_TYPES_<provider>.md (committed). The console and that file show ids, counts and vague
+// test set, evals/results/LATEST_RESULTS_<provider>.md or evals/results/LATEST_RESULTS_TYPES_<provider>.md (committed). The console and that file show ids, counts and vague
 // words, never request text or quotes (CLAUDE.md rule 6).
 
 import fs from 'node:fs';
@@ -31,23 +31,26 @@ import { checkDrift } from '../lib/drift.js';
 import { NOT_A_REQUEST_ERROR } from '../lib/clientRequest.js';
 
 const EVALS = path.dirname(fileURLToPath(import.meta.url));
+const DATA = path.join(EVALS, 'data');
+const RESULTS = path.join(EVALS, 'results');
 const ENV_FILE = path.join(EVALS, '..', '.env');
-const TESTSET = path.join(EVALS, 'testset.csv');
-const TESTSET_TYPES = path.join(EVALS, 'testset_types.csv');
-export const TESTSET_SURVEY = path.join(EVALS, 'testset_survey.csv');
-const SURVEY_REQUESTS = path.join(EVALS, 'survey_requests.csv');
+const TESTSET = path.join(DATA, 'testset.csv');
+const TESTSET_TYPES = path.join(DATA, 'testset_types.csv');
+export const TESTSET_SURVEY = path.join(DATA, 'testset_survey.csv');
+const SURVEY_REQUESTS = path.join(DATA, 'survey_requests.csv');
 const HELD_OUT = 'held-out survey set (rules not tuned on it)';
-export const SURVEY_TITLE = `Survey labels, ${HELD_OUT}: evals/testset_survey.csv`;
-const MERGE_CASES = path.join(EVALS, 'merge_cases.csv');
-// The development set is what the rules were tuned on; the held-out set is labelled by hand without looking at them.
+export const SURVEY_TITLE = `Survey labels, ${HELD_OUT}: evals/data/testset_survey.csv`;
+const MERGE_CASES = path.join(DATA, 'merge_cases.csv');
+// The development set is what the rules were tuned on; the held-out set was labelled without
+// looking at them (labels drafted by Claude before running the tool, reviewed by the team).
 export const DRIFT_SETS = {
-  dev: { file: path.join(EVALS, 'drift_pairs_dev.csv'), name: 'drift_pairs_dev.csv', label: 'development set (rules tuned on it)' },
-  heldout: { file: path.join(EVALS, 'drift_pairs.csv'), name: 'drift_pairs.csv', label: 'held-out set, labelled by hand' },
+  dev: { file: path.join(DATA, 'drift_pairs_dev.csv'), name: 'drift_pairs_dev.csv', label: 'development set (rules tuned on it)' },
+  heldout: { file: path.join(DATA, 'drift_pairs.csv'), name: 'drift_pairs.csv', label: 'held-out set, labels drafted by Claude before running the tool, reviewed by the team' },
 };
 const SETS = ['all', 'main', 'types', 'survey', 'merge', 'drift'];
 const RUNS_DIR = path.join(EVALS, 'runs');
 const PROVIDERS = ['fake', 'anthropic'];
-const TARGET_REQUESTS = 20; // docs/TESTING.md §1
+const TARGET_REQUESTS = 20; // docs/engineering/TESTING.md §1
 
 export function loadRows(file = TESTSET) {
   return toEvalRows(parseCsvObjects(fs.readFileSync(file, 'utf8')));
@@ -126,7 +129,7 @@ const ON_PURPOSE_NOTE = 'T02, T06 and T16 are detected as restaurant on purpose:
 const onPurposeNotes = (mismatches) =>
   (mismatches.some((m) => ON_PURPOSE.ids.includes(m.id) && m.got === ON_PURPOSE.type) ? [ON_PURPOSE_NOTE] : []);
 
-// Offline label agreement on the main set before Round 3 (docs/CHANGES_FROM_PLAN.md, 13 December 2026).
+// Offline label agreement on the main set before Round 3 (docs/history/CHANGES_FROM_PLAN.md, 13 December 2026).
 const ROUND2_BASELINE = { fake: '71/79' };
 const withBaseline = (provider, value) => (ROUND2_BASELINE[provider] ? `${value} (Round 2 baseline: ${ROUND2_BASELINE[provider]})` : value);
 
@@ -252,7 +255,7 @@ export function renderMarkdown(report) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Project type test set (evals/testset_types.csv): everything per type, not only a total.
+// Project type test set (evals/data/testset_types.csv): everything per type, not only a total.
 // ---------------------------------------------------------------------------------------------------------------
 
 const typeName = (type) => `${PROJECT_TYPE_LABELS[type] ?? type} (${type})`;
@@ -307,12 +310,12 @@ export function renderTypesMarkdown(report) {
       `- **Date:** ${report.startedAt}`,
       `- **Provider:** ${report.provider}`,
       `- **Model:** ${report.model}`,
-      `- **N:** ${s.requests} requests, ${s.agreement.overall.of} labels (evals/testset_types.csv)`,
+      `- **N:** ${s.requests} requests, ${s.agreement.overall.of} labels (evals/data/testset_types.csv)`,
     ].join('\n'),
     '## Read this first',
     [
       PROVIDER_CAVEAT[report.provider],
-      'All requests in this set were written by the team, not real client messages (evals/LABELLING_NOTES.md).',
+      'All requests in this set were written by the team, not real client messages (evals/notes/LABELLING_NOTES.md).',
       'The detection keywords and the offline Round 3 rules were written while these requests were known, so these '
         + 'numbers are likely higher than on new requests. The labels were not changed to match the tool.',
       'Labels are scored against the checklist the tool picked; when detection is wrong, the expected items are "absent".',
@@ -341,7 +344,7 @@ export function renderTypesMarkdown(report) {
  * A partial or fully failed run leaves the file alone and says why in `skipped`.
  * @returns {{file: string, skipped?: string}}
  */
-export function saveLatest(report, totalRows, dir = EVALS, { name = 'LATEST_RESULTS', render = renderMarkdown } = {}) {
+export function saveLatest(report, totalRows, dir = RESULTS, { name = 'LATEST_RESULTS', render = renderMarkdown } = {}) {
   const file = path.join(dir, `${name}_${report.provider}.md`);
   if (report.summary.requests < totalRows) return { file, skipped: 'this run covers only part of the test set' };
   if (!report.summary.scored) return { file, skipped: 'every request failed' };
@@ -373,7 +376,7 @@ function writeRun(report, suffix) {
 const failedRun = (s) => s.failed.length || s.ungrounded.length || s.invented.length;
 
 // ---------------------------------------------------------------------------------------------------------------
-// Survey requests (evals/survey_requests.csv). One row = one request:
+// Survey requests (evals/data/survey_requests.csv). One row = one request:
 //   id, source, form_category, expected_type, full_label, request, note
 // expected_type: a project type, or "not_a_request" for an edge case. Edge cases are left out of the accuracy and
 // reported separately: the tool should not invent a brief from them, so any Confirmed or Unclear item counts as invented.
@@ -459,7 +462,7 @@ export function renderSurveyMarkdown(report) {
       provider === 'fake'
         ? 'This run used the **offline rule-based extractor, not a language model**. It says nothing about how well the model labels requests.'
         : 'Only the survey labels used the model. Type detection, the edge case, the merge cases and the drift pairs always run on the offline rules.',
-      'Labels were drafted by an AI assistant and reviewed by the team before the tool was run on these requests (evals/LABELLING_NOTES_SURVEY.md). They are not independent human labels.',
+      'Labels were drafted by an AI assistant and reviewed by the team before the tool was run on these requests (evals/notes/LABELLING_NOTES_SURVEY.md). They are not independent human labels.',
       'The sets are small, so one changed label moves a per-type figure by several points.',
       'Labels are scored against the checklist the tool picked; when detection is wrong, items that checklist lacks are "absent".',
       'Grounding means a quote is in the request. It does not mean the label is right.',
@@ -522,7 +525,7 @@ export function renderSurveyMarkdown(report) {
 /** Ids, types, item ids and counts only: never request text (CLAUDE.md rule 6). */
 export function renderSurveyRequestsConsole(s) {
   return [
-    `Survey type detection, ${HELD_OUT}: evals/survey_requests.csv (offline rules only)`,
+    `Survey type detection, ${HELD_OUT}: evals/data/survey_requests.csv (offline rules only)`,
     `  Type detection accuracy: ${share(s.detection)}, ${s.scored}/${s.requests} requests scored, edge cases not counted`,
     ...Object.entries(s.byType).map(([type, r]) => `    ${typeName(type)}: ${share(r)}`),
     `Type mismatches: ${s.mismatches.length}`,
@@ -535,7 +538,7 @@ export function renderSurveyRequestsConsole(s) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Answer merge cases (evals/merge_cases.csv, task P3). One row = one item after one reply:
+// Answer merge cases (evals/data/merge_cases.csv, task P3). One row = one item after one reply:
 //   id, type, request, reply, item, expected_status_after, expected_source
 // type: the checklist to use (website, mobile_app, ...); blank = detect from the request.
 // expected_status_after: confirmed | unclear | missing | unverified, or "conflict" (the item keeps its confirmed
@@ -543,7 +546,7 @@ export function renderSurveyRequestsConsole(s) {
 // Always offline (rule-based analyse + rule-based reply labeller): the merge never calls a model.
 // ---------------------------------------------------------------------------------------------------------------
 export const MERGE_COLUMNS = ['id', 'type', 'request', 'reply', 'item', 'expected_status_after', 'expected_source'];
-export const MERGE_MISSING_NOTE = 'evals/merge_cases.csv not found, so the merge eval was skipped. '
+export const MERGE_MISSING_NOTE = 'evals/data/merge_cases.csv not found, so the merge eval was skipped. '
   + `Add it with the columns ${MERGE_COLUMNS.join(', ')} to run it.`;
 
 /** @returns {object[] | null} null when the file does not exist */
@@ -623,7 +626,7 @@ export function renderMergeConsole(s) {
   const w = Math.max(...lines.map(([k]) => k.length));
   const row = (d) => `  ${d.id}  ${d.item}: before ${d.before}, expected ${d.expected}, tool ${d.got}${d.source ? ` (source ${d.source})` : ''}`;
   return [
-    'Answer merge cases (evals/merge_cases.csv, offline rules only)',
+    'Answer merge cases (evals/data/merge_cases.csv, offline rules only)',
     ...lines.map(([k, v]) => `  ${k.padEnd(w)}  ${v}`),
     ...(s.wrongUpgrades.length ? ['Wrong upgrades:', ...s.wrongUpgrades.map(row)] : []),
     ...(s.disagreements.length ? ['Disagreements:', ...s.disagreements.map(row)] : []),
@@ -641,7 +644,7 @@ export async function mergeReport(file = MERGE_CASES) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// Scope drift pairs (evals/drift_pairs_dev.csv and evals/drift_pairs.csv, task P4). One row = one expected flag:
+// Scope drift pairs (evals/data/drift_pairs_dev.csv and evals/data/drift_pairs.csv, task P4). One row = one expected flag:
 //   id, type, agreed_request, later_message, expected_flag_type, expected_quote
 // Rows with the same id are one pair (same request and message). expected_flag_type: new_request | changed_value |
 // removed | already_covered, or "none" for a pair with no drift (one row, blank quote). "removed" matches only a
@@ -652,7 +655,7 @@ export async function mergeReport(file = MERGE_CASES) {
 // ---------------------------------------------------------------------------------------------------------------
 export const DRIFT_COLUMNS = ['id', 'type', 'agreed_request', 'later_message', 'expected_flag_type', 'expected_quote'];
 export const DRIFT_EXPECTED_TYPES = ['new_request', 'changed_value', 'removed', 'already_covered', 'none'];
-const driftMissingNote = ({ name, label }) => `evals/${name} not found, so the ${label}, was skipped. `
+const driftMissingNote = ({ name, label }) => `evals/data/${name} not found, so the ${label}, was skipped. `
   + `Add it with the columns ${DRIFT_COLUMNS.join(', ')} to run it.`;
 const DRIFT_TYPES = new Set(['new_request', 'changed_value', 'removed']);
 /** Does a tool flag satisfy an expected flag type? */
@@ -775,7 +778,7 @@ export async function driftReport(set = DRIFT_SETS.dev) {
   const pairs = loadDriftRows(set.file);
   if (!pairs) return { skipped: true, text: driftMissingNote(set) };
   const summary = summarizeDrift(await runDriftPairs(pairs));
-  return { skipped: false, text: renderDriftConsole(summary, `Scope drift, ${set.label}: evals/${set.name} (offline rules only)`), summary };
+  return { skipped: false, text: renderDriftConsole(summary, `Scope drift, ${set.label}: evals/data/${set.name} (offline rules only)`), summary };
 }
 
 /** Both drift sets, development first; a missing file is skipped with a message. */
@@ -811,7 +814,7 @@ async function main() {
   if (!['merge', 'drift'].includes(set) && ![main, types, survey].some((rows) => pick(rows, wanted).length)) throw new Error('No requests to run.');
   const { model } = pickExtractor(provider);
 
-  const report = await runSet({ label: 'evals/testset.csv', all: main, wanted, provider, model, pin: true });
+  const report = await runSet({ label: 'evals/data/testset.csv', all: main, wanted, provider, model, pin: true });
   if (report) {
     console.log(`${provider === 'fake' ? '' : '\n'}${renderConsole(report)}\n`);
     writeRun(report, '');
@@ -821,17 +824,17 @@ async function main() {
     console.log('');
   }
 
-  const typeReport = await runSet({ label: 'evals/testset_types.csv', all: types, wanted, provider, model });
+  const typeReport = await runSet({ label: 'evals/data/testset_types.csv', all: types, wanted, provider, model });
   if (typeReport) {
     typeReport.byType = summarizeByType(typeReport.runs);
     console.log(`${provider === 'fake' ? '' : '\n'}${renderTypesConsole(typeReport)}\n`);
     writeRun(typeReport, '_types');
-    const { file, skipped } = saveLatest(typeReport, types.length, EVALS, { name: 'LATEST_RESULTS_TYPES', render: renderTypesMarkdown });
+    const { file, skipped } = saveLatest(typeReport, types.length, RESULTS, { name: 'LATEST_RESULTS_TYPES', render: renderTypesMarkdown });
     console.log(skipped ? `${path.basename(file)} not updated: ${skipped}.` : `Wrote ${path.relative(process.cwd(), file)}`);
     if (failedRun(typeReport.summary)) process.exitCode = 1;
   }
 
-  const surveyReport = await runSet({ label: 'evals/testset_survey.csv', all: survey, wanted, provider, model });
+  const surveyReport = await runSet({ label: 'evals/data/testset_survey.csv', all: survey, wanted, provider, model });
   if (surveyReport) {
     surveyReport.byType = summarizeByType(surveyReport.runs);
     console.log(`${provider === 'fake' ? '' : '\n'}${renderTypesConsole(surveyReport, SURVEY_TITLE)}\n`);
@@ -865,7 +868,7 @@ async function main() {
   }
 
   if (set === 'survey' && surveyReport) {
-    const { file, skipped } = saveLatest({ ...surveyReport, ...heldOut }, survey.length, EVALS, { name: 'LATEST_RESULTS_SURVEY', render: renderSurveyMarkdown });
+    const { file, skipped } = saveLatest({ ...surveyReport, ...heldOut }, survey.length, RESULTS, { name: 'LATEST_RESULTS_SURVEY', render: renderSurveyMarkdown });
     console.log(`\n${skipped ? `${path.basename(file)} not updated: ${skipped}.` : `Wrote ${path.relative(process.cwd(), file)}`}`);
   }
 }

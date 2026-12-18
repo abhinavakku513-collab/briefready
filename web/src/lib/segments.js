@@ -1,4 +1,4 @@
-// Highlight segments for the original request (docs/DESIGN.md §3). Pure, no DOM.
+// Highlight segments for the original request (docs/product/DESIGN.md §3). Pure, no DOM.
 //
 // Offsets are JavaScript string indices (UTF-16 code units), exactly what the API returns, so the text is
 // only ever cut with String#slice. Never convert with Array.from / [...text]: that counts code points and

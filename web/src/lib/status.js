@@ -1,4 +1,4 @@
-// Status visuals (docs/DESIGN.md §2). Never colour alone: every status has an icon (a name in components/Icon.jsx) and a word, and
+// Status visuals (docs/product/DESIGN.md §2). Never colour alone: every status has an icon (a name in components/Icon.jsx) and a word, and
 // highlights differ by underline style. Class strings are written out in full so Tailwind can find them.
 
 export const STATUS_ORDER = ['confirmed', 'unclear', 'missing', 'unverified'];

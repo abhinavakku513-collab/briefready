@@ -1,4 +1,4 @@
-// Held-out survey files: evals/testset_survey.csv (labels) and evals/survey_requests.csv (type detection + E01), and the
+// Held-out survey files: evals/data/testset_survey.csv (labels) and evals/data/survey_requests.csv (type detection + E01), and the
 // label values the real merge and drift files use. These tests check loading, counting and printing, never tool accuracy:
 // a number asserted here would invite tuning the rules to a held-out set.
 import fs from 'node:fs';
@@ -22,7 +22,7 @@ const write = (name, lines) => {
   return f;
 };
 
-describe('held-out survey labels (evals/testset_survey.csv)', () => {
+describe('held-out survey labels (evals/data/testset_survey.csv)', () => {
   it('loads 15 requests, 3 per type, and prints them under the held-out label without request text', async () => {
     const rows = loadTypeRows(TESTSET_SURVEY);
     expect(rows).toHaveLength(15);
@@ -35,7 +35,7 @@ describe('held-out survey labels (evals/testset_survey.csv)', () => {
   });
 });
 
-describe('survey requests (evals/survey_requests.csv)', () => {
+describe('survey requests (evals/data/survey_requests.csv)', () => {
   it('loads 37 requests, and E01 as the only edge case', () => {
     const { requests, edgeCases } = loadSurveyRequests();
     expect(requests).toHaveLength(37);

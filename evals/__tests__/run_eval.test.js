@@ -88,7 +88,7 @@ describe('main test set: labels scored on expected_checklist, detection reported
   });
 });
 
-describe('project type test set (evals/testset_types.csv)', () => {
+describe('project type test set (evals/data/testset_types.csv)', () => {
   const typeRows = loadTypeRows();
   const typeReport = async () => {
     const runs = await runRows(typeRows, () => pickExtractor('fake', {}));

@@ -151,7 +151,7 @@ Browser: check quotes again, then show the split view, brief and questions
 
 **Hosting**
 - The public build runs on Vercel, in offline mode. Any Node host also works with `npm run build` and `npm start`.
-- The steps and the post-deploy check are in [DEPLOY.md](DEPLOY.md).
+- The steps and the post-deploy check are in [DEPLOY.md](../engineering/DEPLOY.md).
 - The host needs `LLM_PROVIDER`, `ANTHROPIC_API_KEY` and `ANTHROPIC_MODEL` for model mode.
 
 **Tests**
@@ -185,7 +185,7 @@ How to read them:
 - T22's deliverable was marked Confirmed from the quote "website", even though the job is CRM hosting: right status,
   wrong job. It still counts as an agreement, because agreement compares statuses only.
 
-The full report is [LATEST_RESULTS_fake.md](../evals/LATEST_RESULTS_fake.md).
+The full report is [LATEST_RESULTS_fake.md](../../evals/results/LATEST_RESULTS_fake.md).
 
 ## 6. Changes from the Round 1 plan
 
@@ -272,7 +272,7 @@ starting from a draft suggested with AI help.
   readiness score), the prompts, and the 13 test requests with their labels. We have changed one label since.
 - The first commit contains the starter kit and the first build phases (P0 to P2) together.
 - The app was built with Claude Code from those prompts. They are in
-  [CLAUDE_CODE_PROMPTS.md](build-process/CLAUDE_CODE_PROMPTS.md).
+  [CLAUDE_CODE_PROMPTS.md](../build-process/CLAUDE_CODE_PROMPTS.md).
 - This document was also drafted with Claude Code.
 - KA Abhinav ran the build prompts and reviewed and tested each step. We both checked the final product. The team made
   the scope and design decisions.

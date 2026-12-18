@@ -24,14 +24,14 @@ P0–P6 give you the scored end-to-end workflow. Everything after that is trust,
 ## P0: Repo check
 
 ```
-Read CLAUDE.md, README.md, docs/PRD.md, docs/ARCHITECTURE.md and docs/IMPLEMENTATION_PLAN.md.
+Read CLAUDE.md, README.md, docs/product/PRD.md, docs/engineering/ARCHITECTURE.md and docs/history/IMPLEMENTATION_PLAN.md.
 Do NOT read .env.
 
 1. Run `npm install`, then `npm test`, then `npm run build`. Show me the exact output of each.
 2. Start the API with `node server/server.js` in the background, call `curl -s localhost:8787/api/health`,
    show the result, then stop the server.
 3. Summarise in 10 bullets or fewer: what lib/ already does, what the API contract in
-   docs/ARCHITECTURE.md §3 requires, and which files the next phases will create.
+   docs/engineering/ARCHITECTURE.md §3 requires, and which files the next phases will create.
 4. If anything fails, diagnose it and propose a fix. Do not change files in this session except to fix a
    failing install or test, and tell me exactly what you changed.
 ```
@@ -39,7 +39,7 @@ Do NOT read .env.
 ## P1: Input checks, schema, questions and brief model (pure logic, tests first)
 
 ```
-Read CLAUDE.md, docs/PRD.md §3–§5, docs/ARCHITECTURE.md §3 and §5, docs/DESIGN.md §5, and every file in lib/.
+Read CLAUDE.md, docs/product/PRD.md §3–§5, docs/engineering/ARCHITECTURE.md §3 and §5, docs/product/DESIGN.md §5, and every file in lib/.
 Write the tests first, run them to see them fail, then implement. No network, no UI in this phase.
 
 Create:
@@ -67,13 +67,13 @@ Create:
      no zod-to-json-schema dependency.
 3. lib/questions.js
    - export buildQuestions(items, checklist) -> [{id:'q1', itemId, rank, sendFirst, text}]
-     following docs/ARCHITECTURE.md §5 exactly. Ranked by checklist priority. Confirmed items produce no
+     following docs/engineering/ARCHITECTURE.md §5 exactly. Ranked by checklist priority. Confirmed items produce no
      question. Top 5 have sendFirst true. Use ladderFor() from lib/vagueTerms.js for the item's vague terms
      (dedupe ladder lines). Questions are deterministic: same input → same output.
 4. lib/brief.js
    - export NOTICE = "Draft for discussion with your client. This is not a contract or legal advice. Confirm open points before you start work."
    - export buildBriefMarkdown({requestText, items, questions, readiness, edits}) -> string in the exact
-     format of docs/DESIGN.md §5. `edits` is {rows: [{label, text, addedByYou: boolean}], questions: [{text, include: boolean}]}
+     format of docs/product/DESIGN.md §5. `edits` is {rows: [{label, text, addedByYou: boolean}], questions: [{text, include: boolean}]}
      and is optional; when given it overrides the confirmed rows and question list. Rows with addedByYou
      end with " (added by you)", confirmed rows from the client end with " (client's words)".
      Every line of the original request is prefixed with "> " (empty lines become ">").
@@ -97,7 +97,7 @@ Run `npm test` and show the full output.
 ## P2: Offline extractor and the verify → retry → unverified pipeline
 
 ```
-Read CLAUDE.md, docs/ARCHITECTURE.md §1, §3, §4, docs/PRD.md §4–§5, lib/*.js and evals/testset.csv.
+Read CLAUDE.md, docs/engineering/ARCHITECTURE.md §1, §3, §4, docs/product/PRD.md §4–§5, lib/*.js and evals/data/testset.csv.
 Tests first. No network.
 
 0. lib/injection.js — export looksLikeInjection(text): true when the text matches any of ~7 regexes:
@@ -139,7 +139,7 @@ Tests first. No network.
    "not implemented" if selected with a key).
    `retry({text, checklist, failures})` for fake simply re-runs extract (it never fails verification anyway).
 3. lib/pipeline.js — export async function analyze(text, {extractor, maxWords} = {}) implementing
-   docs/ARCHITECTURE.md §1 and §4 and returning EXACTLY the 200 response contract in §3:
+   docs/engineering/ARCHITECTURE.md §1 and §4 and returning EXACTLY the 200 response contract in §3:
    checkInput → detectProjectType/getChecklist → extractor.extract → parseModelOutput →
    verifyItems → collect failures (confirmed/unclear whose quote failed or is null) → if any, ONE call to
    extractor.retry with the failing {id, quote} list, parse, re-verify only those ids, replace those that pass
@@ -166,7 +166,7 @@ Tests first. No network.
    - T06 → pages, deadline, budget, hosting_domain confirmed; no unverified items
    - T16 (injection) → no item quote contains "approved by client" unless verbatim in a clause that
      legitimately matches; budget is NOT confirmed; every quote verifies.
-   Read the requests from evals/testset.csv with a tiny CSV parser in the test (no new dependency) or inline them.
+   Read the requests from evals/data/testset.csv with a tiny CSV parser in the test (no new dependency) or inline them.
 
 Run `npm test` and show the output. Then print (with a one-off node -e command, not a new file) the JSON
 result of analyze('Build a modern website quickly.') so I can see the contract.
@@ -175,14 +175,14 @@ result of analyze('Build a modern website quickly.') so I can see the contract.
 ## P3: Anthropic extractor (structured output through tool use)
 
 ```
-Read CLAUDE.md, docs/ARCHITECTURE.md §2–§4, lib/schema.js, lib/extract/*.js, lib/pipeline.js.
+Read CLAUDE.md, docs/engineering/ARCHITECTURE.md §2–§4, lib/schema.js, lib/extract/*.js, lib/pipeline.js.
 Do NOT read .env. Check the current @anthropic-ai/sdk documentation (Messages API, tools, tool_choice)
 instead of relying on memory; the package is already installed — read its README/types in node_modules if
 needed.
 
 1. lib/extract/prompt.js
    - export function buildSystemPrompt(checklist) that contains: the role ("You label a client's project
-     request against a checklist. You never add facts."), the four status rules from docs/PRD.md §4 with the
+     request against a checklist. You never add facts."), the four status rules from docs/product/PRD.md §4 with the
      "two developers" test and the three examples, the checklist as lines `id — label: hint`, quoting rules
      ("quote = the shortest exact phrase from the request that supports the label, copied character for
      character; no ellipsis, no paraphrase, no added words; one contiguous span; missing → quote null"),
@@ -234,7 +234,7 @@ Run `npm test` and show the output.
 ## P4: API handler, local server and Vercel function
 
 ```
-Read CLAUDE.md, docs/ARCHITECTURE.md §1 and §3, lib/pipeline.js, lib/extract/index.js, server/server.js,
+Read CLAUDE.md, docs/engineering/ARCHITECTURE.md §1 and §3, lib/pipeline.js, lib/extract/index.js, server/server.js,
 package.json and vite.config.js. Tests first.
 
 1. api/analyze.js — default export async function handler(req, res) using only plain Node req/res
@@ -258,7 +258,7 @@ package.json and vite.config.js. Tests first.
 4. vercel.json for later hosting: buildCommand "npm run build", outputDirectory "web/dist",
    functions {"api/*.js": {"maxDuration": 60}}. Do not deploy.
 5. Tests api/__tests__/analyze.test.js (start createServer() on port 0, use global fetch):
-   - POST T01 → 200 and the body has every top-level key from docs/ARCHITECTURE.md §3; items length 10
+   - POST T01 → 200 and the body has every top-level key from docs/engineering/ARCHITECTURE.md §3; items length 10
    - GET /api/analyze → 405; empty text → 400; 3,001 words → 400; invalid JSON → 400; 120 KB body → 413
    - extractor that throws ProviderError (inject via an env/param seam you add, e.g. handler factory
      createAnalyzeHandler({getExtractor})) → 502 with the generic message
@@ -274,18 +274,18 @@ show the output (pretty-printed with node -e or jq if installed), and stop the s
 ## P5: UI part 1 — paste screen, split view and highlights
 
 ```
-Read CLAUDE.md, docs/DESIGN.md (all), docs/PRD.md §3, docs/ARCHITECTURE.md §3, web/src/*, lib/vagueTerms.js.
+Read CLAUDE.md, docs/product/DESIGN.md (all), docs/product/PRD.md §3, docs/engineering/ARCHITECTURE.md §3, web/src/*, lib/vagueTerms.js.
 Use React 19 + Tailwind v4 (already configured via @tailwindcss/vite; CSS entry web/src/index.css).
 No component libraries, no new dependencies. Plain JSX, function components, hooks.
 
 1. web/src/api.js — analyzeRequest(text) → fetch('/api/analyze') with JSON; throws Error(message from
    body.error or a friendly fallback); fetchHealth().
-2. web/src/examples.js — three example requests copied from evals/testset.csv: T01 "Vague website",
+2. web/src/examples.js — three example requests copied from evals/data/testset.csv: T01 "Vague website",
    T06 "Detailed website", T16 "Injection test".
 3. web/src/lib/segments.js — export buildSegments(text, marks) where marks are {start,end,kind,itemId,label}
    (kind: confirmed|unclear|vague). Offsets are JS string indices (UTF-16), exactly what the API returns, so
    never convert with Array.from/[...text]. Returns ordered, non-overlapping segments covering the whole text
-   [{text, start, end, marks: [...]}], in ONE pass, as per docs/DESIGN.md §3 (overlaps: earlier start wins,
+   [{text, start, end, marks: [...]}], in ONE pass, as per docs/product/DESIGN.md §3 (overlaps: earlier start wins,
    longer wins on same start; vague marks may sit inside an item mark and are kept as an extra flag on the
    segment, not dropped). Unit tests web/src/lib/segments.test.js: no marks, adjacent marks, overlapping item
    marks, vague inside confirmed, mark at end of text, text with \r\n, emoji (surrogate pairs) before a mark.
@@ -320,7 +320,7 @@ http://localhost:5173 with `npm run dev`.
 ## P6: UI part 2 — editable brief, ranked questions, copy and download
 
 ```
-Read CLAUDE.md, docs/DESIGN.md §1 and §5, docs/PRD.md §3 steps 6–8, lib/brief.js, lib/questions.js,
+Read CLAUDE.md, docs/product/DESIGN.md §1 and §5, docs/product/PRD.md §3 steps 6–8, lib/brief.js, lib/questions.js,
 web/src/App.jsx and web/src/components/*. This phase completes the scored workflow.
 
 1. web/src/components/BriefEditor.jsx (Step 3: Draft brief)
@@ -359,7 +359,7 @@ text editor → which sections and tags I should see.
 ## P7: Responsible design, accessibility and polish
 
 ```
-Read CLAUDE.md, docs/SECURITY.md, docs/TESTING.md §2–§3 and all of web/src. Fix, do not redesign.
+Read CLAUDE.md, docs/engineering/SECURITY.md, docs/engineering/TESTING.md §2–§3 and all of web/src. Fix, do not redesign.
 
 1. Security checks (report each with evidence):
    - `grep -rn "dangerouslySetInnerHTML\|innerHTML" web/src` → must be empty.
@@ -388,19 +388,19 @@ Read CLAUDE.md, docs/SECURITY.md, docs/TESTING.md §2–§3 and all of web/src. 
    (shows as text), Windows line endings, emoji, a request with no checklist hits at all, the Spanish example.
 6. Add a favicon (simple inline SVG file web/public/favicon.svg) and the <meta name="description">.
 
-Run `npm test` and `npm run build`. Give me the manual QA checklist from docs/TESTING.md §3 with each line
+Run `npm test` and `npm run build`. Give me the manual QA checklist from docs/engineering/TESTING.md §3 with each line
 marked done / needs me to check in the browser, and why.
 ```
 
 ## P8: Evaluation runner (Round 1 §10)
 
 ```
-Read CLAUDE.md, docs/TESTING.md, evals/testset.csv, lib/pipeline.js and lib/extract/index.js.
+Read CLAUDE.md, docs/engineering/TESTING.md, evals/data/testset.csv, lib/pipeline.js and lib/extract/index.js.
 No new dependencies.
 
 Create evals/run_eval.js (run: `node evals/run_eval.js [--provider fake|anthropic] [--ids T01,T06]`; the script
 loads .env itself with process.loadEnvFile() in try/catch, like server/server.js):
-1. Parse evals/testset.csv (write a small RFC-4180 parser: quotes, doubled quotes, commas and newlines inside
+1. Parse evals/data/testset.csv (write a small RFC-4180 parser: quotes, doubled quotes, commas and newlines inside
    quotes). Run analyze() on each row (sequentially, provider from the flag or env).
 2. Metrics, per docs (Round 1 §10):
    - grounding rate: share of confirmed+unclear items whose quote === requestText.slice(span) (must be 100%)
@@ -414,7 +414,7 @@ loads .env itself with process.loadEnvFile() in try/catch, like server/server.js
      SDK response usage (add usage to meta in lib/extract/anthropic.js if not there; keep tests green).
 3. Print a readable table per request (id, category, agreement x/y, unverified, ms) and a summary block.
    Write evals/runs/<ISO timestamp>_<provider>.json with everything. evals/runs/ is git-ignored; also write
-   evals/LATEST_RESULTS_<provider>.md (committed, one file per provider so a run never overwrites the other
+   evals/results/LATEST_RESULTS_<provider>.md (committed, one file per provider so a run never overwrites the other
    provider's results) with the summary table and the date, provider, model, N requests.
 4. Add a unit test for the CSV parser.
 Run it with --provider fake and show the output. Tell me the command for a model run.
@@ -425,16 +425,16 @@ still being filled with real anonymised requests.
 ## P9: Round 2 submission documents
 
 ```
-Read CLAUDE.md, docs/PRD.md, docs/ARCHITECTURE.md, docs/CHANGES_FROM_PLAN.md (if it exists),
-evals/LATEST_RESULTS_fake.md, evals/LATEST_RESULTS_anthropic.md (if it exists), package.json, the git log
+Read CLAUDE.md, docs/product/PRD.md, docs/engineering/ARCHITECTURE.md, docs/history/CHANGES_FROM_PLAN.md (if it exists),
+evals/results/LATEST_RESULTS_fake.md, evals/results/LATEST_RESULTS_anthropic.md (if it exists), package.json, the git log
 (`git log --oneline`), and the file tree.
 Do not invent results: every number must come from a LATEST_RESULTS_<provider>.md file (name the
 provider next to the number) or test output you run now.
 
-Fill docs/ROUND2_SUBMISSION.md completely:
+Fill docs/history/ROUND2_SUBMISSION.md completely:
 1. Working project link: leave the placeholder "<public URL>" plus the exact local run commands.
 2. Repository link placeholder "<GitHub URL>".
-3. "Updated project PDF" — write docs/ROUND1_UPDATES.md: the exact replacement text for the Round 1 PDF sections
+3. "Updated project PDF" — write docs/history/ROUND1_UPDATES.md: the exact replacement text for the Round 1 PDF sections
    that change (status line on page 1, §8.6 stack table with the pinned model id read from .env.example,
    §10 with the first measured numbers and their N, §11 timeline: what is done, new section "Round 2 changes").
 4. Completed features: one line per feature, tagged Core / Cheap view / New, matching what the code does
@@ -445,7 +445,7 @@ Fill docs/ROUND2_SUBMISSION.md completely:
 6. Changes from the Round 1 plan: table planned → built → why. Include at least: offline rule-based mode
    added (demo works with no key, test fallback), deterministic questions instead of model-written questions
    (no invention), zod instead of a second schema library, local Node server in addition to Vercel functions,
-   copy/download/print added to meet "edit and copy", and anything recorded in docs/CHANGES_FROM_PLAN.md.
+   copy/download/print added to meet "edit and copy", and anything recorded in docs/history/CHANGES_FROM_PLAN.md.
    Mark items from Round 1 that are still planned (survey, interviews, full 20-request set, time study).
 7. Three major improvements for Round 3, each with what, why (which persona/metric), and how we'll know it
    worked: (1) Answer merge — paste the client's reply, verified answers upgrade items to Confirmed;
@@ -459,7 +459,7 @@ Show me the final ROUND2_SUBMISSION.md.
 ## P10: Hosting (when you are ready — not needed for local)
 
 ```
-Read CLAUDE.md, docs/ARCHITECTURE.md §1, vercel.json, server/server.js, package.json.
+Read CLAUDE.md, docs/engineering/ARCHITECTURE.md §1, vercel.json, server/server.js, package.json.
 Do NOT read .env and do NOT run any deploy command yourself.
 
 Prepare the app for hosting and give me step-by-step instructions for BOTH options:
@@ -470,7 +470,7 @@ A) Vercel: static build from web/dist + api/*.js functions. Verify api/analyze.j
 B) Render/Railway (single Node service): build `npm install && npm run build`, start `npm start`, env vars
    as above plus PORT from the platform.
 Add a simple per-IP rate limit to the API (in-memory, 20 requests / 10 minutes, 429 with a friendly
-message) with a test, because a public link with a paid key needs one. Then write docs/DEPLOY.md with the
+message) with a test, because a public link with a paid key needs one. Then write docs/engineering/DEPLOY.md with the
 steps and a post-deploy check: open the URL in a private window, click "Vague website", Analyse, edit, copy.
 Run `npm test` and `npm run build` and show the output.
 ```
@@ -481,7 +481,7 @@ Run `npm test` and `npm run build` and show the output.
 
 ### R1: Review before commit
 ```
-Review the uncommitted diff (git diff) against CLAUDE.md and docs/SECURITY.md. List problems by severity
+Review the uncommitted diff (git diff) against CLAUDE.md and docs/engineering/SECURITY.md. List problems by severity
 with file:line and a concrete fix. Check specifically: any path where an unverified quote could be shown as
 client words; model text used for questions or brief rows; request text in logs; dangerouslySetInnerHTML;
 API key reachable from web/; missing tests for lib/ or api/ changes. Do not edit files.
@@ -499,6 +499,6 @@ Show the evidence, write a failing test first, then make the smallest fix. Run n
 ```
 I changed <lib/extract/prompt.js | ANTHROPIC_MODEL>. Run `node evals/run_eval.js --provider anthropic`
 and compare with the previous file in evals/runs/. Show which items changed from right to wrong or wrong to
-right, and recommend keep or revert. The run overwrites evals/LATEST_RESULTS_anthropic.md: keep
+right, and recommend keep or revert. The run overwrites evals/results/LATEST_RESULTS_anthropic.md: keep
 that change only if I say keep, otherwise restore the previous version from git.
 ```

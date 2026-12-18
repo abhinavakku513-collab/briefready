@@ -174,7 +174,7 @@ export function summarize(runs) {
 }
 
 /**
- * Rows of evals/testset_types.csv (one row per request and checklist item) as eval rows, one per request.
+ * Rows of evals/data/testset_types.csv (one row per request and checklist item) as eval rows, one per request.
  * Throws on anything the tool could never match, so a typo in the hand labels is reported, not scored.
  * Columns: id, type, real_or_written, request, expected_type, item, expected_status, quote.
  */

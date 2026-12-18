@@ -1,4 +1,4 @@
-// Browser client for the BriefReady API (docs/ARCHITECTURE.md §3). Same origin: in dev Vite proxies /api.
+// Browser client for the BriefReady API (docs/engineering/ARCHITECTURE.md §3). Same origin: in dev Vite proxies /api.
 // Every failure becomes an ApiError with a fixed, plain message (Round 3 P5): raw server text, stack traces or HTML
 // error pages never reach the page.
 

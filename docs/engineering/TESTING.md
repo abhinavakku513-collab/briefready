@@ -8,14 +8,14 @@
 | API | handler: 200/400/405/413/502, contract shape, no text in logs | `api/__tests__/` | `npm test` |
 | UI helpers | highlight segmenter, brief markdown builder | `web/src/**/*.test.js` | `npm test` |
 | Eval scoring | CSV parser, metrics, failure handling (offline extractor only) | `evals/__tests__/` | `npm test` |
-| Eval | test set (target 20 requests) vs expected labels | `evals/run_eval.js` → `evals/LATEST_RESULTS_<provider>.md` (`fake` or `anthropic`) | manual |
-| Drift eval | later-message pairs vs expected flags (offline only), two sets | `node evals/run_eval.js --set drift` reads `evals/drift_pairs_dev.csv` (development set) and `evals/drift_pairs.csv` (held-out set); console only | manual |
+| Eval | test set (target 20 requests) vs expected labels | `evals/run_eval.js` → `evals/results/LATEST_RESULTS_<provider>.md` (`fake` or `anthropic`) | manual |
+| Drift eval | later-message pairs vs expected flags (offline only), two sets | `node evals/run_eval.js --set drift` reads `evals/data/drift_pairs_dev.csv` (development set) and `evals/data/drift_pairs.csv` (held-out set); console only | manual |
 | Manual | checklist below | browser | before submission |
 
 Current status (Round 3 P4 follow-up): `npm test` → 978 passed in 46 files (lib 452, web 343, api 107, evals 76),
 none skipped, todo or expected to fail. Before P4: 841 in 42 files; after P4: 949.
 
-The test set (`evals/testset.csv`) has 13 written requests and 2 real requests. Its `expected_checklist` column says which
+The test set (`evals/data/testset.csv`) has 13 written requests and 2 real requests. Its `expected_checklist` column says which
 checklist the labels were written for: `website` or `generic`. Blank means "use the type the tool detects". The eval
 reports "Project type detected correctly: X of Y" over the rows that fill it in.
 
@@ -65,7 +65,7 @@ Task P5: a stranger can finish the main journey without help, and nothing breaks
 
 ## 5. Scope drift checks (Round 3 task P4)
 
-`POST /api/drift` compares a later client message with the agreed brief (docs/ARCHITECTURE.md §3c). "Auto" = runs in
+`POST /api/drift` compares a later client message with the agreed brief (docs/engineering/ARCHITECTURE.md §3c). "Auto" = runs in
 `npm test`.
 
 | # | Check | How it is tested |
@@ -92,8 +92,8 @@ Task P5: a stranger can finish the main journey without help, and nothing breaks
 
 | File | Reported as | Who wrote it |
 |---|---|---|
-| `evals/drift_pairs_dev.csv` | "development set (rules tuned on it)" | Claude, while building the rules (15 pairs). Rules were fixed after runs on it. |
-| `evals/drift_pairs.csv` | "held-out set, labelled by hand" | Not written yet. To be labelled by a person who has not looked at the rules. When it is missing, the eval prints "evals/drift_pairs.csv not found, so the held-out set, labelled by hand, was skipped." |
+| `evals/data/drift_pairs_dev.csv` | "development set (rules tuned on it)" | Claude, while building the rules (15 pairs). Rules were fixed after runs on it. |
+| `evals/data/drift_pairs.csv` | "held-out set, labels drafted by Claude before running the tool, reviewed by the team" | 8 pairs, with labels drafted by Claude before running the tool and reviewed by the team. If the file is missing, the eval prints "evals/data/drift_pairs.csv not found, so the held-out set, labels drafted by Claude before running the tool, reviewed by the team, was skipped." |
 
 Both use the columns `id, type, agreed_request, later_message, expected_flag_type, expected_quote`, one row per expected
 flag (`new_request`, `changed_value`, `removed`, `already_covered`, or `none` for a pair with no drift). `removed`

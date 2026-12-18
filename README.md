@@ -92,7 +92,7 @@ Other commands:
 |---|---|
 | `npm run dev` | Development mode: page on http://localhost:5173, API on http://localhost:8787 |
 | `npm test` | Runs the tests (841 passed). No network or key needed |
-| `node evals/run_eval.js --provider fake` | Runs the test set in offline mode and rewrites `evals/LATEST_RESULTS_fake.md` |
+| `node evals/run_eval.js --provider fake` | Runs the test set in offline mode and rewrites `evals/results/LATEST_RESULTS_fake.md` |
 | `node evals/run_eval.js --provider anthropic` | Runs the test set with Claude. Needs a key and costs money |
 
 ## Results so far
@@ -111,26 +111,26 @@ These are offline-mode results from 13 December 2026. The test set has 13 writte
 - The offline rules were tuned on the 13 starter requests but not on the 2 real ones.
 - The real rows exposed a project-type detection problem. One real request (T22) asks for CRM hosting, but the tool used
   the website checklist. It also marked the deliverable Confirmed from the quote "website": right status, wrong job.
-  Fixing this is part of Round 3 improvement 2 in [docs/ROUND2_SUBMISSION.md](docs/ROUND2_SUBMISSION.md).
+  Fixing this is part of Round 3 improvement 2 in [docs/history/ROUND2_SUBMISSION.md](docs/history/ROUND2_SUBMISSION.md).
 
-The full report is [evals/LATEST_RESULTS_fake.md](evals/LATEST_RESULTS_fake.md).
+The full report is [evals/results/LATEST_RESULTS_fake.md](evals/results/LATEST_RESULTS_fake.md).
 
 ## Documents
 
 | File | What it covers |
 |---|---|
-| [docs/ROUND2_SUBMISSION.md](docs/ROUND2_SUBMISSION.md) | Round 2 submission: features, results, changes, next steps, disclosure |
-| [docs/ROUND1_UPDATES.md](docs/ROUND1_UPDATES.md) | Replacement text for the Round 1 PDF, and the screenshot list |
-| [docs/PRD.md](docs/PRD.md) | Workflow, status rules and features |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Components, model call, API, verifier and retry |
-| [docs/CHANGES_FROM_PLAN.md](docs/CHANGES_FROM_PLAN.md) | Decisions made during the build |
-| [docs/DESIGN.md](docs/DESIGN.md) | Screen layout, status styles and copy format |
-| [docs/SECURITY.md](docs/SECURITY.md) | Prompt injection, privacy and accessibility controls |
-| [docs/TESTING.md](docs/TESTING.md) | Test layers, acceptance tests and manual checks |
-| [docs/SETUP.md](docs/SETUP.md) | Longer setup notes |
-| [docs/DEPLOY.md](docs/DEPLOY.md) | Hosting on Vercel, Render or Railway, and the post-deploy check |
-| [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) | Build phases |
-| [evals/LATEST_RESULTS_fake.md](evals/LATEST_RESULTS_fake.md) | Latest offline-mode results |
+| [docs/history/ROUND2_SUBMISSION.md](docs/history/ROUND2_SUBMISSION.md) | Round 2 submission: features, results, changes, next steps, disclosure |
+| [docs/history/ROUND1_UPDATES.md](docs/history/ROUND1_UPDATES.md) | Replacement text for the Round 1 PDF, and the screenshot list |
+| [docs/product/PRD.md](docs/product/PRD.md) | Workflow, status rules and features |
+| [docs/engineering/ARCHITECTURE.md](docs/engineering/ARCHITECTURE.md) | Components, model call, API, verifier and retry |
+| [docs/history/CHANGES_FROM_PLAN.md](docs/history/CHANGES_FROM_PLAN.md) | Decisions made during the build |
+| [docs/product/DESIGN.md](docs/product/DESIGN.md) | Screen layout, status styles and copy format |
+| [docs/engineering/SECURITY.md](docs/engineering/SECURITY.md) | Prompt injection, privacy and accessibility controls |
+| [docs/engineering/TESTING.md](docs/engineering/TESTING.md) | Test layers, acceptance tests and manual checks |
+| [docs/engineering/SETUP.md](docs/engineering/SETUP.md) | Longer setup notes |
+| [docs/engineering/DEPLOY.md](docs/engineering/DEPLOY.md) | Hosting on Vercel, Render or Railway, and the post-deploy check |
+| [docs/history/IMPLEMENTATION_PLAN.md](docs/history/IMPLEMENTATION_PLAN.md) | Build phases |
+| [evals/results/LATEST_RESULTS_fake.md](evals/results/LATEST_RESULTS_fake.md) | Latest offline-mode results |
 | [docs/build-process/](docs/build-process/README.md) | Prompts used to build the app, phase by phase |
 
 ## Layout
@@ -140,9 +140,9 @@ lib/        shared logic: verifier, checklists, labelling, questions, brief
 api/        request handlers (local server and Vercel)
 server/     local Node server: /api/* and the built page
 web/        React app
-evals/      test set, evaluation runner and results
+evals/      evaluation runner, with data/, results/ and notes/ (see evals/README.md)
 scripts/    optional live check against the Anthropic API
-docs/       project documents; docs/build-process/ holds the Claude Code prompts
+docs/       project documents (see docs/README.md); docs/build-process/ holds the Claude Code prompts
 ```
 
 ## How this was built
@@ -151,4 +151,4 @@ The team designed BriefReady in Round 1. The core checking logic and the first d
 made with Claude. The app was then built phase by phase with Claude Code, from the prompts in
 [docs/build-process/](docs/build-process/README.md). The team made the scope decisions. KA Abhinav ran the build
 prompts and reviewed and tested each step. We both checked the final product. The full disclosure is in section 8 of
-[docs/ROUND2_SUBMISSION.md](docs/ROUND2_SUBMISSION.md).
+[docs/history/ROUND2_SUBMISSION.md](docs/history/ROUND2_SUBMISSION.md).

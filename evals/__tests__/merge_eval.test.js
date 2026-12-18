@@ -1,4 +1,4 @@
-// Merge eval (task P3): evals/merge_cases.csv, columns id, type, request, reply, item, expected_status_after,
+// Merge eval (task P3): evals/data/merge_cases.csv, columns id, type, request, reply, item, expected_status_after,
 // expected_source. Uses a temporary file here; the real file is written by hand and may not exist yet.
 import fs from 'node:fs';
 import os from 'node:os';
