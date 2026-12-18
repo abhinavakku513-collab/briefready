@@ -4,6 +4,19 @@
 export const REPLY_CHOSEN_REASON = "You chose the value from the client's reply.";
 
 /**
+ * Conflicts still open, read from the items themselves, so they survive a page refresh.
+ * @param {object[]} shownItems  from displayItems(), which drops a conflict whose quote is not in its reply
+ */
+export function openConflicts(shownItems) {
+  return (shownItems ?? []).filter((it) => it.conflict).map((it) => ({
+    id: it.id,
+    label: it.label || it.id,
+    original: { quote: it.quote, source: it.source, replyIndex: it.replyIndex },
+    reply: { quote: it.conflict.quote, source: 'reply', replyIndex: it.conflict.replyIndex },
+  }));
+}
+
+/**
  * @param {object[]} items  merged items
  * @param {string} id
  * @param {'keep'|'reply'} choice  keep: the original stays and this reply value is not raised again;

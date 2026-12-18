@@ -19,7 +19,7 @@ import EmptySteps from './components/EmptySteps.jsx';
 import { ApiError, analyzeRequest, driftCheckRequest, fetchHealth, mergeReplyRequest } from './api.js';
 import { clearSession, loadSession, saveSession } from './lib/session.js';
 import { createDraft, mergeDraft, toEdits } from './lib/briefEdits.js';
-import { resolveConflict } from './lib/replies.js';
+import { openConflicts, resolveConflict } from './lib/replies.js';
 import { buildSegments } from './lib/segments.js';
 import { buildMarks, countByStatus, displayItems } from './lib/items.js';
 import { readiness as computeReadiness } from '../../lib/readiness.js';
@@ -32,6 +32,7 @@ import { NO_DRIFT_MESSAGE, checkFlags, groupFlags } from '../../lib/driftReport.
 const FLASH_MS = 1600;
 const ANALYSE_FAILED = 'Could not analyse the request. Please try again.';
 const MERGE_FAILED = 'Could not merge the reply. Please try again.';
+const NO_OUTCOME = { changes: [], message: null, warnings: [] }; // after a refresh: the last merge's changes are not saved
 const DRIFT_FAILED = 'Could not check the message. Please try again.';
 
 /** Only an ApiError carries a message written for people; anything else (a bug) gets the plain fallback. */
@@ -84,7 +85,7 @@ function useResultView(result, replies) {
     // Recomputed from the displayed items with the shared lib function, so the score always matches the
     // cards (it equals the server's figure unless the browser downgraded a quote).
     const readiness = computeReadiness(items);
-    return { requestText, items, segments, locatableIds, readiness, counts: countByStatus(items) };
+    return { requestText, items, segments, locatableIds, readiness, counts: countByStatus(items), conflicts: openConflicts(items) };
   }, [result, replies]);
 }
 
@@ -125,7 +126,7 @@ export default function App() {
   const [replyText, setReplyText] = useState(saved?.replyText ?? '');
   const [merging, setMerging] = useState(false);
   const [mergeError, setMergeError] = useState(null); // {message, retryable} | null
-  const [mergeOutcome, setMergeOutcome] = useState(null); // {changes, conflicts, message, warnings}
+  const [mergeOutcome, setMergeOutcome] = useState(null); // {changes, message, warnings}; open conflicts are on the items
   // Scope drift check (task P4): the later message being typed, and the last check ({laterMessage, result}).
   const [laterText, setLaterText] = useState(saved?.laterText ?? '');
   const [drift, setDrift] = useState(saved?.analysis?.drift ?? null);
@@ -151,6 +152,7 @@ export default function App() {
 
   const view = useResultView(result, replies);
   const driftView = useDriftView(drift, result, replies);
+  const shownOutcome = mergeOutcome ?? (view?.conflicts.length ? NO_OUTCOME : null);
 
   // Save on every change. Failures are ignored inside saveSession: without storage the app works, it just forgets.
   useEffect(() => {
@@ -292,7 +294,7 @@ export default function App() {
       setReplies(nextReplies);
       applyItems(out.items, nextReplies, [...out.changes.map((c) => c.id), ...out.conflicts.map((c) => c.id)]);
       setReplyText('');
-      setMergeOutcome({ changes: out.changes, conflicts: out.conflicts, message: out.message, warnings: out.warnings ?? [] });
+      setMergeOutcome({ changes: out.changes, message: out.message, warnings: out.warnings ?? [] });
       setLiveMessage(announceMerge(out));
     } catch (err) {
       if (err?.name === 'AbortError' || ac.signal.aborted) return;
@@ -367,7 +369,7 @@ export default function App() {
   function settleConflict(id, choice) {
     forgetDrift();
     applyItems(resolveConflict(result.items, id, choice), replies, [id]);
-    setMergeOutcome((o) => o && { ...o, conflicts: o.conflicts.filter((c) => c.id !== id) });
+    setMergeOutcome((o) => ({ ...(o ?? NO_OUTCOME) })); // a new object, so focus moves to the panel as the buttons go
     setLiveMessage(choice === 'reply' ? 'Updated to the value in the reply.' : 'Kept the original value.');
   }
 
@@ -465,18 +467,17 @@ export default function App() {
               error={mergeError?.message}
               onRetry={mergeError?.retryable ? () => mergeReply(lastMergeReply.current) : undefined}
             >
-              {mergeOutcome && (
+              {shownOutcome && (
                 <>
-                  {mergeOutcome.warnings.length > 0 && (
+                  {shownOutcome.warnings.length > 0 && (
                     <div className="mt-4">
-                      <Warnings warnings={mergeOutcome.warnings} />
+                      <Warnings warnings={shownOutcome.warnings} />
                     </div>
                   )}
                   <WhatChanged
-                    changes={mergeOutcome.changes}
-                    // Only conflicts still open on the shown items (a choice, or a failed check, closes them).
-                    conflicts={mergeOutcome.conflicts.filter((c) => view.items.some((it) => it.id === c.id && it.conflict))}
-                    message={mergeOutcome.message}
+                    changes={shownOutcome.changes}
+                    conflicts={view.conflicts}
+                    message={shownOutcome.message}
                     onResolve={settleConflict}
                     headingRef={changesHeading}
                   />

@@ -8,7 +8,7 @@ export const EXAMPLES = [
   },
   {
     id: 'T06',
-    label: 'Detailed website',
+    label: 'Clinic website',
     text:
       'We run a dental clinic in Pune and need a 5 page website: Home, About, Services, Team and Contact. ' +
       'The contact page needs a booking form that emails reception. We will send all text and photos by 20 January. ' +

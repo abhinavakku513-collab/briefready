@@ -169,7 +169,7 @@ describe('Analyse (checks 3 and 9)', () => {
     expect(callsTo('/api/analyze')).toHaveLength(1);
     const running = page.all('button').find((b) => b.getAttribute('type') === 'submit');
     expect(disabled(running)).toBe(true);
-    for (const ex of ['Vague website', 'Detailed website']) expect(disabled(button(ex))).toBe(true);
+    for (const ex of ['Vague website', 'Clinic website']) expect(disabled(button(ex))).toBe(true);
     await act(async () => d.release());
     expect(callsTo('/api/analyze')).toHaveLength(1);
     expect(disabled(button('Analyse request'))).toBe(false);
@@ -447,6 +447,55 @@ describe('refresh (check 4)', () => {
     await paste('Different text in the box');
     await act(async () => type(byId('project-type'), 'website'));
     expect(callsTo('/api/analyze').at(-1).body).toEqual({ text: callsTo('/api/analyze')[0].body.text, projectType: 'website' });
+  });
+
+  describe('with an open conflict', () => {
+    const ORIGINAL = 'Our budget is $2,000';
+    const CONFLICT_REPLY = 'Sorry, our budget is $3,500 now.';
+    const savedBudget = () => JSON.parse(storage.data.get(SESSION_KEY)).analysis.result.items.find((it) => it.id === 'budget');
+    const mergePanel = () => byId('merge-heading').parentNode.textContent;
+
+    beforeEach(async () => {
+      await paste(`Build a modern website. ${ORIGINAL}.`);
+      await press(button('Analyse request'));
+      await typeReply(CONFLICT_REPLY);
+      await press(button('Merge reply'));
+      expect(savedBudget().conflict.quote).toContain('$3,500');
+      await refresh();
+    });
+
+    it('still lists the conflict with both quotes, without taking focus', () => {
+      expect(mergePanel()).toContain('What changed');
+      expect(mergePanel()).toContain('Conflicts to settle');
+      expect(mergePanel()).toContain(`“${ORIGINAL}” (from the request)`);
+      expect(mergePanel()).toContain(`“${savedBudget().conflict.quote}” (from reply 1)`);
+      expect(document.activeElement).toBe(document.body);
+    });
+
+    it.each([
+      ['Keep original', { quote: ORIGINAL, source: 'request' }],
+      ['Use reply', { quote: expect.stringContaining('$3,500'), source: 'reply', replyIndex: 0 }],
+    ])('"%s" settles it, and it stays settled after another refresh', async (label, expected) => {
+      await press(buttonStartingWith(label));
+      expect(document.activeElement).toBe(byId('changes-heading'));
+      for (const again of [false, true]) {
+        if (again) await refresh();
+        expect(savedBudget()).toMatchObject({ ...expected, status: 'confirmed', conflict: null });
+        expect(fieldValue(byId('brief-row-item-budget'))).toEqual(expected.quote);
+        expect(text()).not.toContain('Conflicts to settle');
+        expect(text()).not.toContain('Pick one under What changed');
+        expect(buttonStartingWith(label)).toBeUndefined();
+      }
+    });
+
+    it('does not list a stored conflict whose quote is not in its reply', async () => {
+      const s = JSON.parse(storage.data.get(SESSION_KEY));
+      s.analysis.result.items.find((it) => it.id === 'budget').conflict.quote = 'our budget is $9,999';
+      storage.data.set(SESSION_KEY, JSON.stringify(s));
+      await refresh();
+      expect(text()).not.toContain('$9,999');
+      expect(text()).not.toContain('Conflicts to settle');
+    });
   });
 
   it('the app still works when storage throws on every call', async () => {

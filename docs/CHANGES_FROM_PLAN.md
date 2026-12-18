@@ -425,8 +425,9 @@ The P3 task text and `docs/ROUND3_SPEC.md` differ in a few places. Where they di
    server said the input itself is wrong (empty, no words, too long), because sending it again fails the same way.
 4. **What is saved for a refresh.** sessionStorage holds the request box, the reply box, and (after an analysis) the API
    result, the draft with its edits, and the merged replies. The chosen project type is the result's own `projectType`
-   with `detection.overridden`. The "What changed" panel and error messages are not saved. A restored page does not move
-   focus or scroll. Restored quotes still pass through `displayItems()`, so edited storage cannot show words as the
+   with `detection.overridden`. The list of changes from the last merge and error messages are not saved.
+   Open conflicts are saved on their items, so "Conflicts to settle" and its buttons come back after a refresh. A restored
+   page does not move focus or scroll. Restored quotes still pass through `displayItems()`, so edited storage cannot show words as the
    client's that the client did not write.
 5. **Start over** sits under Step 1 whenever there is text or a brief, and confirms inline (not `window.confirm`), with
    focus on Cancel. "New request" at the bottom still only scrolls back to Step 1 without clearing.

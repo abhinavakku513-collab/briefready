@@ -6,7 +6,7 @@
 │ Notice bar (fixed): Draft for discussion with your client. This is not a contract or legal advice. │
 │                     Confirm open points before you start work.                                     │
 ├─ Step 1: Paste ───────────────────────────────────────────────────────────────────────────────────┤
-│ [textarea, 3,000-word counter]  [Try: Vague website] [Try: Detailed website] [Try: Injection]     │
+│ [textarea, 3,000-word counter]  [Try: Vague website] [Try: Clinic website] [Try: Injection]       │
 │ Privacy hint: remove names, emails, phone and account numbers before pasting.  [Analyse request]  │
 ├─ Step 2: Review (split view) ─────────────────────────────────────────────────────────────────────┤
 │ LEFT: Original request                │ RIGHT: Readiness 20% (arithmetic, coverage note)          │

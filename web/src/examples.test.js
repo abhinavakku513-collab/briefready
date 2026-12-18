@@ -35,7 +35,7 @@ describe('examples', () => {
   it('are T01, T06 and T16 with the agreed labels', () => {
     expect(EXAMPLES.map((e) => [e.id, e.label])).toEqual([
       ['T01', 'Vague website'],
-      ['T06', 'Detailed website'],
+      ['T06', 'Clinic website'],
       ['T16', 'Injection test'],
     ]);
   });

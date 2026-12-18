@@ -34,7 +34,7 @@ describe('App before any analysis', () => {
   it('explains the four steps and offers the examples before the textarea', () => {
     const beforeTextarea = textOf(html.split('<textarea')[0]);
     expect(beforeTextarea).toMatch(/How it works: 1 Paste.*→ 2 Review.*→ 3 Edit.*→ 4 Copy/);
-    for (const label of ['Vague website', 'Detailed website', 'Injection test']) expect(beforeTextarea).toContain(label);
+    for (const label of ['Vague website', 'Clinic website', 'Injection test']) expect(beforeTextarea).toContain(label);
   });
 });
 
