@@ -8,12 +8,21 @@
 | API | handler: 200/400/405/413/502, contract shape, no text in logs | `api/__tests__/` | `npm test` |
 | UI helpers | highlight segmenter, brief markdown builder | `web/src/**/*.test.js` | `npm test` |
 | Eval scoring | CSV parser, metrics, failure handling (offline extractor only) | `evals/__tests__/` | `npm test` |
-| Eval | test set (target 20 requests) vs expected labels | `evals/run_eval.js` → `evals/results/LATEST_RESULTS_<provider>.md` (`fake` or `anthropic`) | manual |
-| Drift eval | later-message pairs vs expected flags (offline only), two sets | `node evals/run_eval.js --set drift` reads `evals/data/drift_pairs_dev.csv` (development set) and `evals/data/drift_pairs.csv` (held-out set); console only | manual |
+| Eval | main set (15 requests), project types set (17) and held-out survey set (15 fully labelled, 37 for type only) vs expected labels | `evals/run_eval.js` → `evals/results/` (see `evals/README.md`) | manual |
+| Merge eval | 6 client replies (14 rows) vs expected status and source (offline only) | `node evals/run_eval.js --provider fake --set merge`; also in the survey report | manual |
+| Drift eval | later-message pairs vs expected flags (offline only), two sets | `node evals/run_eval.js --set drift` reads `evals/data/drift_pairs_dev.csv` (development set) and `evals/data/drift_pairs.csv` (held-out set); console only, and the held-out set is also in the survey report | manual |
 | Manual | checklist below | browser | before submission |
 
-Current status (Round 3 P4 follow-up): `npm test` → 978 passed in 46 files (lib 452, web 343, api 107, evals 76),
-none skipped, todo or expected to fail. Before P4: 841 in 42 files; after P4: 949.
+Current status (19 December 2026): `npm test` → 1176 passed in 53 files (lib 630, web 352, api 108, evals 86),
+none skipped or todo.
+
+Current eval results (offline rules, `evals/results/`):
+
+| Set | Label agreement | Project type detected |
+|---|---|---|
+| Main set | 72/79 (91.1%) | 11/15 |
+| Project types set | 158/172 (91.9%) | 17/17 |
+| Held-out survey set | 107/144 (74.3%) | 14/15, and 31/37 over all survey requests |
 
 The test set (`evals/data/testset.csv`) has 13 written requests and 2 real requests. Its `expected_checklist` column says which
 checklist the labels were written for: `website` or `generic`. Blank means "use the type the tool detects". The eval
@@ -49,7 +58,7 @@ Task P5: a stranger can finish the main journey without help, and nothing breaks
 
 | # | Check | How it is tested |
 |---|---|---|
-| 1 | Bad input on `/api/analyze` and `/api/merge` (empty, spaces only, emojis or symbols only, over the word limit, over 100 KB, broken JSON, a JSON list or string, wrong field types) gives a short plain-English error, never a crash or a stack trace, and the server still answers the next request | Auto: `api/__tests__/badInput.test.js` (34 cases over real HTTP), `lib/__tests__/input.test.js`. Browser: an emoji-only request shows "The request has no words in it." |
+| 1 | Bad input on `/api/analyze` and `/api/merge` (empty, spaces only, emojis or symbols only, over the word limit, over 100 KB, broken JSON, a JSON list or string, wrong field types) gives a short plain-English error, never a crash or a stack trace, and the server still answers the next request | Auto: `api/__tests__/badInput.test.js` (36 cases over real HTTP), `lib/__tests__/input.test.js`. Browser: an emoji-only request shows "The request has no words in it." |
 | 2 | A request that takes more than 15 s stops and shows "This is taking too long. Try again." with Retry; Retry re-sends the same request (also for merge), and the button is not left stuck | Auto: `web/src/api.test.js` (timer at 14,999 ms and 15,000 ms, slow body, timer cleared), `web/src/App.test.jsx` "timeouts" |
 | 3 | Double-clicking Analyse or Merge reply sends one request; the buttons are disabled while running | Auto: `web/src/App.test.jsx` (two clicks before React re-renders; fails if the guard is removed) |
 | 4 | Refresh keeps the request text, the brief, edits, merged replies, the reply being typed and the chosen project type (sessionStorage); blocked, full or junk storage never breaks the app; "Start over" asks "Clear the request and brief? This cannot be undone." (Cancel / Clear) and Clear empties everything, including storage | Auto: `web/src/lib/session.test.js`, `web/src/App.test.jsx` "refresh" and "Start over". Browser: reload after a merge, then Start over → Clear → reload stays empty |
@@ -99,9 +108,22 @@ Both use the columns `id, type, agreed_request, later_message, expected_flag_typ
 flag (`new_request`, `changed_value`, `removed`, `already_covered`, or `none` for a pair with no drift). `removed`
 matches only a removal; `changed_value` matches any change, including a removal and an excluded item asked for again.
 
-Latest drift eval (offline rules, 17 December 2026), development set: 15 pairs, drift found 10/10, false flags 0,
+Latest drift eval (offline rules, 19 December 2026), development set: 15 pairs, drift found 10/10, false flags 0,
 no-drift pairs with a false alarm 0/6, already-in-brief points 1/1, flag quotes not in the later message 0. Held-out set:
-skipped (file not written yet). **Read the development figures with care:** the pairs were written by Claude while
+8 pairs, drift found 7/7, false flags 0, no-drift pairs with a false alarm 0/3, flag quotes not in the later message 0.
+Before the fixes of 18 December the held-out set had 1 false flag (D04). That pair was read to fix the rule, so it no
+longer counts as held out. **Read the development figures with care:** the pairs were written by Claude while
 building the rules, and three rule fixes were made after a run on this set showed 3 false flags. They are a regression
 check, not a measure of how the rules do on real client messages; the set has no removal, exclusion or
-information-only pairs yet. Only the held-out set can say how well the rules work.
+information-only pairs. The held-out set is the better guide, but it has only 8 pairs, all written by us.
+
+## 6. Manual checks on the live site (18 December 2026)
+
+Done by hand on <https://briefready-one-sooty.vercel.app/>. These are not part of `npm test`.
+
+| Device | What was checked | Result |
+|---|---|---|
+| Desktop Chrome on Windows | Bad input for analyse, merge and drift; prompt injection; tampered quotes; HTML in replies; rate-limit message; refresh with an open conflict; "Keep original" and "Use reply" after a refresh; 44 px controls; phone-width layout (375 px) | All passed, except the gaps listed in [ROUND3_SUBMISSION.md](../ROUND3_SUBMISSION.md) |
+| iPhone Safari (Shreya) | Offline error and Retry; refresh keeps the work; merge; conflict; scope drift; Download .md; Print; Dictate; "Start over" confirmation; empty, emoji-only and too-long input; "aaaaaa" (shows the short-request warning and 0%) | All worked |
+
+Not tested: Edge, Firefox, Chrome on Android, and screen readers.

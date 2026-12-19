@@ -1,5 +1,7 @@
 # Documents
 
+- [ROUND3_SUBMISSION.md](ROUND3_SUBMISSION.md): the Round 3 submission, with results, known gaps and the roadmap.
+
 ## product: what the app does
 
 - [PRD.md](product/PRD.md): the problem, the workflow, the features and the rules for each status.

@@ -6,10 +6,11 @@
 
 ## 2. First run
 ```bash
-unzip briefready-starter.zip && cd briefready
+git clone https://github.com/abhinavakku513-collab/briefready.git
+cd briefready
 npm install
-cp .env.example .env          # Windows PowerShell: copy .env.example .env
-npm test                      # 375 passed
+cp .env.example .env          # optional, only for real-model mode. Windows Command Prompt: copy .env.example .env
+npm test                      # 1176 passed
 npm run dev                   # web http://localhost:5173  ·  API http://localhost:8787/api/health
 ```
 
@@ -23,6 +24,7 @@ ANTHROPIC_MODEL=<pinned model id from docs.claude.com>
 Restart `npm run dev`. The header badge changes from "Offline mode" to the model name.
 
 ## 4. Git
+A clone already has git set up. Use these steps only to start a new repository from a copy of the files.
 ```bash
 git init && git add . && git commit -m "BriefReady starter kit"
 # create an empty GitHub repo, then:
@@ -32,5 +34,6 @@ git push -u origin main
 `.env` is in `.gitignore`. Check with `git status` before every push.
 
 ## 5. Claude Code
-Open a terminal in the repo root and run `claude`. It reads `CLAUDE.md` automatically. Paste one prompt from
+Open a terminal in the repo root and run `claude`. It reads `CLAUDE.md` automatically if you have one (git ignores that file, so a
+clone does not include it). Paste one prompt from
 `docs/build-process/CLAUDE_CODE_PROMPTS.md` per session. Read its plan before letting it edit. Commit after each green phase.

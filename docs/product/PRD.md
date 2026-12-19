@@ -1,6 +1,7 @@
 # BriefReady: product requirements (Round 2)
 
 Source: Round 1 planning document (hackmeduo, 8 Dec 2026). This file is the build-facing summary.
+It describes the Round 2 scope. What Round 3 added is in [ROUND3_SUBMISSION.md](../ROUND3_SUBMISSION.md).
 
 ## 1. Problem
 Freelancers and small teams get requests like "Build a modern website quickly." The gaps (pages, content,
@@ -55,12 +56,12 @@ Request: "Build a modern website quickly."
 | Why-this-label line | Cheap view | build |
 | Copy / download brief (.md) | Needed for "copy it" | build |
 | Offline mode (rule-based, no key) | New, demo fallback | build |
-| Voice input: "Dictate" fills the request box (browser speech service; tested in desktop Chrome only; hidden when the browser has no speech recognition) | Cheap view / New | build |
+| Voice input: "Dictate" fills the request box (browser speech service; tested in desktop Chrome and iPhone Safari only; disabled, with a message, when the browser has no speech recognition) | Cheap view / New | build |
 | Rate limit, daily model cap, offline fallback when the model fails | Reliability | build |
-| Client confirmation sheet | Cut third | Round 3 |
-| Answer merge | Cut second | Round 3 |
-| Scope drift check | Cut first | Round 3 |
+| Client confirmation sheet | Cut third | Not built; on the roadmap |
+| Answer merge | Cut second | Built in Round 3 |
+| Scope drift check | Cut first | Built in Round 3 |
 
 ## 7. Non-goals for Round 2
 Accounts, saved history, databases, non-English support, email-thread stripping, other project types beyond
-website + generic.
+website + generic. (Round 3 added mobile app, branding, and restaurant or small business.)

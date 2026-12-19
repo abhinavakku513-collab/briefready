@@ -1,5 +1,8 @@
 # UI design
 
+This is the Round 2 design. Round 3 added a project type picker in Step 2, a "Client replied? Update the brief" box under
+Step 3, and Step 5, "Later message from the client? Check for new requests".
+
 ## 1. Layout (desktop ≥ 1024px)
 ```
 ┌ Header: BriefReady · "Every line traces back to what the client said" · [Offline mode] badge ─┐
@@ -50,7 +53,7 @@ children (no innerHTML). Each mark has `title` and `aria-label` with its status 
 ## 4. States
 Empty ("How it works" line and examples above the textarea) · validating (word counter red past limit, button
 disabled) · loading (spinner + "Reading the request and checking every quote…", button disabled) · error (message +
-"Try again"; mentions offline mode when the server is in model mode) · results (scrolled to and focused; server
+"Retry"; mentions offline mode when the server is in model mode) · results (scrolled to and focused; server
 warnings shown under the Step 2 heading).
 
 ## 5. Copy format (plain text / Markdown)

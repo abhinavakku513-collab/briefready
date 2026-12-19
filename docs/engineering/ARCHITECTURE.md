@@ -8,7 +8,7 @@ Browser (React + Vite + Tailwind, web/)
 API handler (api/analyze.js, plain Node req/res)
    ├─ input checks        lib/input.js        length ≤ MAX_WORDS, English heuristic, empty check
    ├─ injection flag      lib/injection.js    warning only; offline extractor skips those clauses
-   ├─ project type        lib/checklists.js   website | generic → checklist
+   ├─ project type        lib/projectType.js  website | mobile_app | branding | restaurant | generic → checklist
    ├─ extraction          lib/extract/        provider: fake (rule-based) | anthropic (tool use)
    ├─ schema validation   lib/schema.js       zod; one item per checklist id
    ├─ verifier + retry    lib/pipeline.js     verifyItems → retry once → unverified
