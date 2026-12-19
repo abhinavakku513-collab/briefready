@@ -15,18 +15,22 @@ but it has never been run against the real API. Every result below is for the fi
 
 ## 1. The three improvements: committed and delivered
 
-The commitments are from section 7 of the [Round 2 submission](history/ROUND2_SUBMISSION.md). We re-ran each promised
-test on 19 December 2026.
+The commitments are from section 18 of our submitted Round 2 PDF. Some extra tests come from our Round 2 notes in the repo
+(docs/history/ROUND2_SUBMISSION.md).
 
 ### Improvement 1: answer merge
 
-| Committed in Round 2 | Delivered |
+| Committed in the Round 2 PDF, section 18.1 | Delivered |
 |---|---|
-| Paste the client's reply and check it with the same quote check | Yes |
-| Items with a verified quote move to Confirmed | Yes. A vague or hedged answer ("maybe 20k") moves an item to Unclear at most |
-| Show the old status, the new status and the new quote | Yes, in a "What changed" panel |
-| Test: "The deadline is 14 March" moves Deadline from Unclear to Confirmed | Passes |
-| Test: an unrelated sentence changes nothing | Passes. The page says "No new answers found in this reply." |
+| **What it is:** "The user pastes the client's reply to the questions. BriefReady matches each answer to an open item, checks the quote against the reply with the same verifier, and upgrades the item to Confirmed when it passes. It then shows what changed." | Yes. A "What changed" panel shows the old status, the new status and the new quote. A vague or hedged answer ("maybe 20k") moves an item to Unclear at most |
+| **How we will show it works:** "Test replies that answer some questions, contradict the request, or answer nothing, with tests that no item is upgraded without a verified quote." | Yes. `evals/data/merge_cases.csv` has all three kinds of reply. The quote check runs on every reply. Wrong upgrades: 1 before fixes, 0 after |
+
+**Extra tests from our Round 2 notes**
+
+| Test | Result |
+|---|---|
+| "The deadline is 14 March" moves Deadline from Unclear to Confirmed | Passes |
+| An unrelated sentence changes nothing | Passes. The page says "No new answers found in this reply." |
 
 We also added:
 - **Conflicts.** If a reply gives a different value for a confirmed point, the brief does not change. The user sees both
@@ -35,23 +39,34 @@ We also added:
 
 ### Improvement 2: checklists for more project types
 
-| Committed in Round 2 | Delivered |
+| Committed in the Round 2 PDF, section 18.2 | Delivered |
 |---|---|
-| Detect the type from the job asked for, not from any mention of a website | Yes, with weighted keywords. The page shows the words that led to the choice, and the user can change the type |
-| Separate checklist for apps | Yes, 11 items |
-| Separate checklist for design | Yes, for logo and branding, 11 items |
-| Separate checklist for video | **No.** Video requests get the general checklist. We built a restaurant and small business checklist (10 items) instead |
-| Test: "We need a mobile app for deliveries" is an app, asks about platforms, accounts and backend, and not about page count | Passes |
-| Test: the CRM hosting request (T22) is general, and its deliverable quote names the CRM | Passes. The quote is "set up an online CRM" |
+| **What it is:** "We will add checklists for mobile apps, logo and branding work, and restaurant or small business sites, and detect the type from the request even when it is not named." | Yes, all three checklists: mobile app (11 items), logo and branding (11 items), restaurant or small business (10 items). The type is detected with weighted keywords. The page shows the words that led to the choice, and the user can change the type |
+| **How we will show it works:** "A labelled set of requests for each new type, including real ones where people allow it, with the label results reported per type." | Yes, with few real requests. Types set, all written by us: mobile app 53/55, branding 52/55, restaurant or small business 46/50. Held-out survey set: 25/33, 26/33 and 20/30. The survey has 14 self-reported real requests, which we could not verify. All 14 test type detection, but only 4 have full labels: 1 mobile app, 1 branding, 2 general and no restaurant or small business |
+
+**Extra tests from our Round 2 notes**
+
+| Test | Result |
+|---|---|
+| "We need a mobile app for deliveries" is an app, asks about platforms, accounts and backend, and not about page count | Passes |
+| The CRM hosting request (T22) is general, and its deliverable quote names the CRM | Passes. The quote is "set up an online CRM" |
 | Add 5 non-website requests and report agreement per type | Added 17: 5 app, 5 branding, 5 restaurant or small business, 2 general |
+
+An earlier draft of our Round 2 notes in the repo (docs/history/ROUND2_SUBMISSION.md) listed video instead of restaurant or
+small business; the submitted PDF did not. We did not build a video checklist.
 
 ### Improvement 3: scope drift check
 
-| Committed in Round 2 | Delivered |
+| Committed in the Round 2 PDF, section 18.3 | Delivered |
 |---|---|
-| Paste a later message and compare each request with the brief | Yes |
-| Show it as inside scope or as a possible change, with the new quote | Yes, in three groups: new requests, changed from what was agreed, already in the brief |
-| Test: with "five pages" confirmed, "can you also add a blog and a sixth page" flags the sixth page | **Partly.** The sentence is flagged as one new request, with a verified quote that covers both the blog and the sixth page. The sixth page does not get its own flag, and it is not shown as a change from five pages |
+| **What it is:** "The user pastes a later message from the client. BriefReady compares it with the agreed brief and flags anything new that was not agreed, quoting the exact line." | Yes, in three groups: new requests, changed from what was agreed, already in the brief. It can miss requests, as the real example in section 4 shows |
+| **How we will show it works:** "Test pairs of a brief and a later message, with hand-marked new requests, checking that every flag quotes the later message exactly." | Yes, except that we did not mark the requests by hand. There are 8 held-out pairs, with labels drafted by Claude and reviewed by the team, and 15 development pairs written by Claude. The tool found 7/7 and 10/10 of the expected changes. Every flag quote is checked against the later message, and none failed |
+
+**Extra tests from our Round 2 notes**
+
+| Test | Result |
+|---|---|
+| With "five pages" confirmed, "can you also add a blog and a sixth page" flags the sixth page | **Partly.** The sentence is flagged as one new request, with a verified quote that covers both the blog and the sixth page. The sixth page does not get its own flag, and it is not shown as a change from five pages |
 
 While re-running this test we found two related gaps:
 - "We need 5 pages" style wording with a digit is Confirmed, but "We need five pages" in words is marked Unclear.
@@ -262,7 +277,6 @@ after (`f2a2166`), with the project type the tool detected (general).
 
 - The rules matched only half of the expected Confirmed labels on new requests.
 - No AI model has been run in the product.
-- There is no video checklist, although we committed to one.
 - Two requests joined in one sentence can become one flag, as in the "sixth page" test.
 - Page counts written as words are often marked Unclear.
 - A quote can be real and still be attached to the wrong checklist item.
@@ -281,7 +295,7 @@ after (`f2a2166`), with the project type the tool detected (general).
    wording, so its quotes need a separate label.
 3. **Client confirmation sheet.** A one-page list of agreed points for the client to confirm.
 4. **Email thread cleaning.** Remove quoted replies and signatures before the analysis.
-5. **More project types.** Video is the first candidate, because we committed to it in Round 2.
+5. **More project types.** Video is the first candidate.
 6. **Save and share.** Keep a brief after the tab closes and send it by link. This needs storage, so it also needs privacy
    and deletion rules.
 7. **Hindi and other languages.** New rules or a model, with a labelled test set for each language.
