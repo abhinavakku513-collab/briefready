@@ -234,11 +234,11 @@ after (`f2a2166`), with the project type the tool detected (general).
 
 ### Live checks
 
-- **Desktop Chrome on Windows, 18 December 2026, live site, by hand:** bad input for analyse, merge and drift; prompt
+- **Desktop Chrome on Windows, 18 December 2026, live site, run by Claude through the browser, at our request:** bad input for analyse, merge and drift; prompt
   injection; tampered quotes; HTML in replies; the rate-limit message; refresh with an open conflict; "Keep original" and
   "Use reply" after a refresh; 44 px controls; and the layout at phone width (375 px). All passed, except for the gaps
   listed in this document.
-- **iPhone Safari, 18 December 2026, live site, by hand (Shreya):** the offline error and Retry; refresh keeps the work;
+- **iPhone Safari, 18 December 2026, live site, by Shreya, by hand:** the offline error and Retry; refresh keeps the work;
   merge; conflict; scope drift; Download .md; Print; Dictate; the "Start over" confirmation; empty, emoji-only and too-long
   input; and "aaaaaa", which shows the short-request warning and a 0% score. All worked.
 - **Live API, 19 December 2026:** the live page serves the same script and style files as a fresh build of commit

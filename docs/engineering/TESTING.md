@@ -117,13 +117,13 @@ building the rules, and three rule fixes were made after a run on this set showe
 check, not a measure of how the rules do on real client messages; the set has no removal, exclusion or
 information-only pairs. The held-out set is the better guide, but it has only 8 pairs, all written by us.
 
-## 6. Manual checks on the live site (18 December 2026)
+## 6. Checks on the live site (18 December 2026)
 
-Done by hand on <https://briefready-one-sooty.vercel.app/>. These are not part of `npm test`.
+Done on <https://briefready-one-sooty.vercel.app/>. These are not part of `npm test`.
 
 | Device | What was checked | Result |
 |---|---|---|
-| Desktop Chrome on Windows | Bad input for analyse, merge and drift; prompt injection; tampered quotes; HTML in replies; rate-limit message; refresh with an open conflict; "Keep original" and "Use reply" after a refresh; 44 px controls; phone-width layout (375 px) | All passed, except the gaps listed in [ROUND3_SUBMISSION.md](../ROUND3_SUBMISSION.md) |
-| iPhone Safari (Shreya) | Offline error and Retry; refresh keeps the work; merge; conflict; scope drift; Download .md; Print; Dictate; "Start over" confirmation; empty, emoji-only and too-long input; "aaaaaa" (shows the short-request warning and 0%) | All worked |
+| Desktop Chrome on Windows (run by Claude through the browser, at our request) | Bad input for analyse, merge and drift; prompt injection; tampered quotes; HTML in replies; rate-limit message; refresh with an open conflict; "Keep original" and "Use reply" after a refresh; 44 px controls; phone-width layout (375 px) | All passed, except the gaps listed in [ROUND3_SUBMISSION.md](../ROUND3_SUBMISSION.md) |
+| iPhone Safari (by Shreya, by hand) | Offline error and Retry; refresh keeps the work; merge; conflict; scope drift; Download .md; Print; Dictate; "Start over" confirmation; empty, emoji-only and too-long input; "aaaaaa" (shows the short-request warning and 0%) | All worked |
 
 Not tested: Edge, Firefox, Chrome on Android, and screen readers.
